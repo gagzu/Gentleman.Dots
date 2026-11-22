@@ -333,17 +333,4 @@
     '';
   };
 
-  # Zsh aliases handled via home.file in zsh.nix - don't enable programs.zsh here
-
-  # Extend Nushell configuration with Oil aliases
-  programs.nushell.extraConfig = ''
-    # Ensure nix-profile bin is in PATH
-    $env.PATH = ($env.PATH | split row (char esep) | prepend $"($env.HOME)/.nix-profile/bin")
-
-    # Aliases for Oil
-    alias o = oil
-    alias oo = oil .
-    alias of = oil-float
-    alias oz = oil-zed
-  '';
 }

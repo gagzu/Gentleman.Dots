@@ -55,9 +55,8 @@
           set -gx OPENSSL_CONF /dev/null
       end
 
-      # All PATH entries - matching zsh config
-      # Priority: Pi wrapper > pnpm globals > local bins > nix > cargo > volta > bun > homebrew > system
-      set -gx PATH $HOME/.pi/agent/bin $PNPM_HOME/bin $HOME/.local/bin $HOME/.opencode/bin $HOME/.local/state/nix/profiles/home-manager/home-path/bin $HOME/.nix-profile/bin /nix/var/nix/profiles/default/bin $HOME/.cargo/bin $HOME/.volta/bin $HOME/.bun/bin $PATH
+      # Priority: Pi wrapper > pnpm globals > local bins > nix > cargo > bun > inherited PATH
+      set -gx PATH $HOME/.pi/agent/bin $PNPM_HOME/bin $HOME/.local/bin $HOME/.local/state/nix/profiles/home-manager/home-path/bin $HOME/.nix-profile/bin /nix/var/nix/profiles/default/bin $HOME/.cargo/bin $HOME/.bun/bin $PATH
 
       set -gx GPG_TTY (tty)
 
@@ -110,7 +109,7 @@
       # Enable vi mode
       fish_vi_key_bindings
 
-      # Set nvim as default editor for opencode and other tools
+      # Set nvim as default editor
       set -gx EDITOR nvim
       set -gx VISUAL nvim
 
@@ -118,7 +117,6 @@
 
       alias fzfbat='fzf --preview="bat --theme=ansi --color=always {}"'
       alias fzfnvim='nvim (fzf --preview="bat --theme=ansi --color=always {}")'
-      alias opencode-config='nvim ~/.opencode.json'
 
       ##  yazi
 
