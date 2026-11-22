@@ -1,0 +1,17 @@
+# Use the existing classic NVM installation without selecting a version on load.
+if test -r "$HOME/.nvm/nvm.sh"
+    # Remove event handlers registered by the incompatible nvm.fish plugin.
+    functions -e _nvm_install _nvm_update _nvm_uninstall
+    function nvm --description 'Classic NVM through Bass'
+        set -l arguments
+        for argument in $argv
+            if test -z "$argument"
+                set -a arguments "''"
+            else
+                set -l escaped (string replace -a -- "'" "'\\''" "$argument" | string collect --allow-empty)
+                set -a arguments "'$escaped'"
+            end
+        end
+        bass 'source "$HOME/.nvm/nvm.sh" --no-use; nvm' (string join ' ' -- $arguments)
+    end
+end

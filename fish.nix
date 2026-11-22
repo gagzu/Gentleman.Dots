@@ -1,6 +1,11 @@
 { pkgs, ... }:
 {
+  home.packages = [ pkgs.python3 ];
+
   home.file = {
+    ".config/fish/conf.d/zz-classic-nvm.fish".source = ./fish/conf.d/zz-classic-nvm.fish;
+    ".config/fish/functions/bass.fish".source = ./fish/functions/bass.fish;
+    ".config/fish/functions/__bass.py".source = ./fish/functions/__bass.py;
     ".config/fish/conf.d/gentle-shell.fish".source = ./fish/conf.d/gentle-shell.fish;
     ".config/fish/themes/gentleman.fish".source = ./fish/themes/gentleman.fish;
     ".config/fish/themes/gentleman-cute.fish".source = ./fish/themes/gentleman-cute.fish;
