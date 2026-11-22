@@ -24,6 +24,9 @@ nvm() { case "$1" in use) export PATH="$HOME/bin:$PATH"; echo USE ;; arg) printf
     for name, command, expected in [
         ('empty-argument', "nvm arg ''", '<>\n'),
         ('unicode-path', 'nvm use ok; global-tool', 'USE\nGLOBAL\n'),
+        ('repeated-spaces', "nvm arg 'a  b'", '<a  b>\n'),
+        ('tab', "nvm arg 'a\tb'", '<a\tb>\n'),
+        ('newline', "nvm arg 'a\nb'", '<a\nb>\n'),
     ]:
         result = subprocess.run(['/opt/homebrew/bin/fish', '--no-config', '-c', setup + command, '--', str(root)], env=env, capture_output=True, text=True, timeout=5)
         if (result.returncode, result.stdout, result.stderr) == (0, expected, ''):
@@ -31,5 +34,5 @@ nvm() { case "$1" in use) export PATH="$HOME/bin:$PATH"; echo USE ;; arg) printf
         else:
             print(f'FAIL {name}: exit={result.returncode}, stdout={result.stdout!r}, stderr={result.stderr!r}')
             failures += 1
-    print(f'{failures} failures / 2 cases')
+    print(f'{failures} failures / 5 cases')
     raise SystemExit(bool(failures))

@@ -12,6 +12,6 @@ if test -r "$HOME/.nvm/nvm.sh"
                 set -a arguments "'$escaped'"
             end
         end
-        bass 'source "$HOME/.nvm/nvm.sh" --no-use; nvm' (string join ' ' -- $arguments)
+        bass 'source "$HOME/.nvm/nvm.sh" --no-use; nvm' (string join ' ' -- $arguments | string collect --allow-empty)
     end
 end
