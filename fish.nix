@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   home.file = {
+    ".config/fish/conf.d/gentle-shell.fish".source = ./fish/conf.d/gentle-shell.fish;
     ".config/fish/themes/gentleman.fish".source = ./fish/themes/gentleman.fish;
     ".config/fish/themes/gentleman-cute.fish".source = ./fish/themes/gentleman-cute.fish;
     ".config/fish/functions/fish-theme.fish".source = ./fish/functions/fish-theme.fish;
