@@ -1,8 +1,10 @@
 # Gentleman.Dots
 
-> **Personal macOS profile:** `flake.nix` selects `gagzu`, Fish, Ghostty, Herdr and OmniWM, plus Neovim, Zed and the development tools below. Classic NVM manages Node through the Fish/Bass bridge; Gentle Shell is configured separately. Docker Desktop is installed outside Nix. Other modules remain in this repository for upstream use but are not selected by this profile.
+> **Staged personal macOS profiles:** `gentleman` is the initial Apple Silicon tools-only profile for `gagzu`; it does not import the configuration or service modules described below. `gentleman-full` retains the complete personal configuration for later comparison and migration. `gentleman-macos-arm` and `gentleman-macos-intel` retain the full configuration for their respective architectures; OmniWM requires Apple Silicon and macOS 26+.
 >
-> **Do not activate yet:** review backups, restoration and destructive copy operations independently first. Nix evaluation and a non-activation build are still pending.
+> Classic NVM and Gentle Shell remain separately managed; Docker Desktop is outside Nix. The initial profile does not expose Node, npm or Volta. Home Manager still generates profile links and other machinery, which must be inspected for collisions.
+>
+> **Do not activate yet:** review generated targets, backups and restoration first. Even the initial generation can remove old Home Manager links or launch agents and uses `rsync --delete` inside `Library/Fonts/HomeManager`; it also manages profile and GC-root links. The full profile additionally requires independent review of destructive copy operations and service migration. Building is not activation.
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/9fcb1b15-89db-404e-b0f3-107801bd9115" />
 
@@ -10,7 +12,7 @@
 
 ## Description
 
-This repository provides development environment modules using Nix Flakes and Home Manager. The lists below describe the selected personal profile; other modules remain available in the repository.
+This repository provides development environment modules using Nix Flakes and Home Manager. The lists below describe the retained full personal profile; the initial `gentleman` profile supplies tools without those configurations. Other modules remain available in the repository.
 
 ### 🛠️ Development Tools & Languages
 
@@ -50,7 +52,7 @@ This repository provides development environment modules using Nix Flakes and Ho
 
 ### 🪟 Window Management (macOS)
 
-- **OmniWM** (current Home Manager default): Apple Silicon, macOS 26+; [migration and login setup](docs/omniwm-migration.md)
+- **OmniWM** (full profile only; deferred from the initial profile): Apple Silicon, macOS 26+; [migration and login setup](docs/omniwm-migration.md)
 - **Yabai + Skhd + SketchyBar** (legacy): kept for recovery, not imported or started by the default flake
 - **Nehir / Aerospace**: Alternative window managers (optional)
 
@@ -61,7 +63,7 @@ This repository provides development environment modules using Nix Flakes and Ho
 - **Nerd Fonts**: Iosevka Term for consistent typography
 - **Declarative Configuration**: Everything version-controlled and reproducible
 
-The selected flake describes the intended environment; it has not yet been evaluated or activated for this migration.
+The profiles describe intended environments; neither a build nor their presence implies activation.
 
 ---
 
@@ -171,7 +173,7 @@ The following modules are **macOS-only** and will fail on Linux:
 
 ### How to Disable macOS Modules
 
-The selected profile imports `omniwm.nix`; Linux support requires removing or replacing macOS-specific modules and reviewing the remaining modules for compatibility. The flake does not add the legacy window-manager packages to `home.packages`.
+The full profile imports `omniwm.nix`; Linux support requires removing or replacing macOS-specific modules and reviewing the remaining modules for compatibility. The flake does not add the legacy window-manager packages to `home.packages`.
 
 ### Additional Linux Changes
 
@@ -240,7 +242,7 @@ For window management on Linux, consider:
 
 ## 🪟 OmniWM Window Manager (macOS)
 
-The default Home Manager flake uses OmniWM on Apple Silicon with macOS 26 or later. It preserves an existing app and GUI-managed settings; otherwise activation installs the Homebrew cask. Enable **Start at Login** yourself in OmniWM, then verify it in macOS Login Items. No additional launch agent is created.
+The full Home Manager profile uses OmniWM on Apple Silicon with macOS 26 or later; the initial tools-only profile defers it. It preserves an existing app and GUI-managed settings; otherwise activation installs the Homebrew cask. Enable **Start at Login** yourself in OmniWM, then verify it in macOS Login Items. No additional launch agent is created.
 
 See the [migration guide](docs/omniwm-migration.md) for the legacy service cleanup, failure behavior, and tests. Nehir and the old yabai/skhd/SketchyBar modules remain in the repository but are not imported.
 
@@ -314,7 +316,7 @@ Custom Raycast automation scripts for display and system management:
 
 ## Installation Steps (for macOS)
 
-The following upstream instructions are reference only. Installing Nix is a separate setup step; do not run `home-manager switch` for this migration until the independent backup and destructive-copy review, Nix evaluation and non-activation build are complete.
+The following upstream instructions are reference only. Installing Nix is a separate setup step; do not run `home-manager switch` for this migration without a separate activation decision and review of generated targets and backups. The full profile additionally requires destructive-copy and service-migration review.
 
 ### 1. Install the Nix Package Manager
 
@@ -345,7 +347,7 @@ _(This is necessary because support for flakes and the new Nix command is still 
 
 ### 3. Configure Your Username
 
-The flake has Intel and Apple Silicon targets, but the default OmniWM module requires Apple Silicon and macOS 26+. Disable or replace that module before activating an Intel configuration.
+The flake has Intel and Apple Silicon full targets, but their OmniWM module requires Apple Silicon and macOS 26+. Disable or replace that module before activating an Intel configuration.
 
 The `username` variable at the top of `flake.nix` is already set to `gagzu`. For a different user, change it there:
 
@@ -359,7 +361,7 @@ This single variable is used for both `home.username` and `home.homeDirectory`, 
 
 ### 4. Install Terminal Emulators (Optional)
 
-The personal profile selects Ghostty. WezTerm remains available as an upstream module but is not selected:
+The full personal profile selects Ghostty configuration; the initial profile does not. WezTerm remains available as an upstream module but is not selected:
 
 - **Ghostty** (Recommended): <https://ghostty.org/download>
   - Reload config with **Shift + Cmd + ,**
@@ -390,7 +392,7 @@ custom-shader = ~/.config/ghostty/shaders/cursor_smear_gentleman.glsl
 
 ### 5. Window Management Options
 
-> **Current default: OmniWM.** See [OmniWM Window Manager](#-omniwm-window-manager-macos) above.
+> **Full profile: OmniWM; initial profile: deferred.** See [OmniWM Window Manager](#-omniwm-window-manager-macos) above.
 > The Yabai/Skhd options below are legacy and no longer imported by `flake.nix`.
 
 #### Option A: Yabai + Skhd (legacy)
@@ -446,7 +448,7 @@ nix-shell '<home-manager>' -A install
 
 ### 7. Run the Installation
 
-Once you have cloned the repository and are **inside its directory**, run the command for your system.
+These commands are reference examples, not authorization to activate. After a separate review and decision, run the applicable command from inside the repository. `gentleman` selects the initial tools-only profile; `gentleman-full` selects the full Apple Silicon configuration.
 
 **⚠️ Important:** You must be in the root of this project directory for the command to work, as it uses `.` to find the `flake.nix` file.
 
@@ -465,7 +467,7 @@ home-manager switch --flake .#gentleman
 
 - **Intel Macs**: the `gentleman-macos-intel` target requires disabling or replacing `omniwm.nix` before activation; OmniWM rejects Intel before the Home Manager write boundary.
 
-_(These commands apply the configuration defined in the flake, installing all dependencies and applying the necessary settings.)_
+_(Switching writes Home Manager profile links and generated targets. The full profile additionally applies configuration and service actions; review its effects separately.)_
 
 ### 8. Verify Installation
 
@@ -473,7 +475,7 @@ _(These commands apply the configuration defined in the flake, installing all de
 
 ### 9. Default Shell
 
-The selected profile uses Fish. The following upstream command changes the login shell; do not run it as part of the pending migration.
+The initial profile supplies Fish without configuring it. The following upstream command changes the login shell; do not run it as part of the pending migration.
 
 **Fish (Recommended):**
 
@@ -495,7 +497,7 @@ shellPath="$HOME/.local/state/nix/profiles/home-manager/home-path/bin/fish" && s
 
 ### 📍 File Locations
 
-On eventual activation, selected configurations target locations including:
+On eventual full-profile activation, selected configurations target locations including:
 
 | Tool              | Location                                 |
 | ----------------- | ---------------------------------------- |

@@ -21,7 +21,7 @@
       username = "gagzu";
 
       # Function to create home configuration for a specific system
-      mkHomeConfiguration = system:
+      mkHomeConfiguration = system: full:
         let
           pkgs = import nixpkgs {
             inherit system;
@@ -41,7 +41,7 @@
             inherit unstablePkgs;
           };
           
-          modules = [
+          modules = (if full then [
             ./ghostty.nix  # Ghostty configuration
             ./zed.nix  # Zed configuration
             ./television.nix  # Television configuration
@@ -51,6 +51,7 @@
             ./oil-scripts.nix  # Oil.nvim scripts configuration
             ./herdr.nix  # Herdr agent multiplexer configuration
             ./omniwm.nix  # OmniWM window manager; legacy modules remain available for recovery
+          ] else []) ++ [
             {
               # Personal data
               home.username = username;
@@ -95,17 +96,16 @@
 
                 # ─── Nerd Fonts ───
                 nerd-fonts.iosevka-term
-              ];
+              ] ++ (if full then [] else [ pkgs.python3 pkgs.git pkgs.gh ]);
 
-              # Enable programs explicitly (critical for binaries to appear)
-              # All program enables are centralized here
+              # Only the full profile manages program configuration.
               programs.neovim.enable = false;
-              programs.fish.enable = true;
+              programs.fish.enable = full;
               programs.starship.enable = false;
               programs.zsh.enable = false;
-              programs.git.enable = true;
-              programs.gh.enable = true;  # GitHub CLI
-              programs.home-manager.enable = true;
+              programs.git.enable = full;
+              programs.gh.enable = full;
+              programs.home-manager.enable = full;
 
               # NOTE: home.sessionVariables removed - it generates a recursive .zshenv bug
               # XDG_CONFIG_HOME is set in shell configs instead
@@ -119,12 +119,13 @@
     {
       # Home Manager configurations for each system
       homeConfigurations = {
-        # macOS system configurations
-        "gentleman-macos-intel" = mkHomeConfiguration "x86_64-darwin";
-        "gentleman-macos-arm" = mkHomeConfiguration "aarch64-darwin";
-        
-        # Default to Apple Silicon
-        "gentleman" = mkHomeConfiguration "aarch64-darwin";
+        # Architecture-specific outputs retain the full configuration.
+        "gentleman-macos-intel" = mkHomeConfiguration "x86_64-darwin" true;
+        "gentleman-macos-arm" = mkHomeConfiguration "aarch64-darwin" true;
+        "gentleman-full" = mkHomeConfiguration "aarch64-darwin" true;
+
+        # Initial Apple Silicon profile: packages only, no configuration modules.
+        "gentleman" = mkHomeConfiguration "aarch64-darwin" false;
       };
     };
 }
