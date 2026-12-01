@@ -15,4 +15,22 @@ LAZYVIM_ROOT="$HOME/.local/share/nvim/lazy/LazyVim" \
 
 The fixture captures the configuration passed to `lazy.setup`; it does not bootstrap, install, update or execute plugins. It checks the separate TypeScript and Biome extras and preserves the existing Prettier, ESLint and plugin imports. An optional first argument selects a different `lua/config/lazy.lua` file.
 
-These checks do not prove interactive startup, formatter selection, LSP completion, diagnostics or clipboard operation. Those require separate functional verification before the v1 task is complete. Do not apply `nvim.nix` over an existing configuration: its current activation removes that directory before copying.
+## Native toolchain smoke check
+
+`toolchain-smoke.lua` checks real vtsls attachment, string-method completion, TypeScript diagnostic 2322 and exact Prettier output. It does not initialize LazyVim or modify the system clipboard. Run only against a disposable project with local TypeScript, `@vtsls/language-server` and Prettier packages. The observed fixture used versions 5.9.3, 0.3.0 and 3.10.1 respectively.
+
+Create `lsp-smoke.ts` in that project with these deliberately invalid contents:
+
+```typescript
+export const broken: string = 123;
+const label = "hello";
+label.
+```
+
+Run from this repository, with HOME/XDG directories isolated and classic Node on PATH:
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/nvim/toolchain-smoke.lua /absolute/path/to/disposable-project
+```
+
+The import-capture check does not prove interactive behavior. The native smoke check proves LSP/tool components, but not full LazyVim startup, Conform formatter selection or system clipboard operation; those remain separate acceptance steps before the v1 task is complete. Do not apply `nvim.nix` over an existing configuration: its current activation removes that directory before copying.
