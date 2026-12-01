@@ -4,6 +4,7 @@
 
   home.file = {
     ".config/fish/conf.d/zz-classic-nvm.fish".source = ./fish/conf.d/zz-classic-nvm.fish;
+    ".config/fish/conf.d/zzzz-path-dedup.fish".source = ./fish/conf.d/zzzz-path-dedup.fish;
     ".config/fish/functions/bass.fish".source = ./fish/functions/bass.fish;
     ".config/fish/functions/__bass.py".source = ./fish/functions/__bass.py;
     ".config/fish/conf.d/gentle-shell.fish".source = ./fish/conf.d/gentle-shell.fish;

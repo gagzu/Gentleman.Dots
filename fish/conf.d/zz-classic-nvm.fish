@@ -1,4 +1,4 @@
-# Use the existing classic NVM installation without selecting a version on load.
+# Use the existing classic NVM installation; select default only in interactive shells.
 if test -r "$HOME/.nvm/nvm.sh"
     # Remove event handlers registered by the incompatible nvm.fish plugin.
     functions -e _nvm_install _nvm_update _nvm_uninstall
@@ -13,5 +13,9 @@ if test -r "$HOME/.nvm/nvm.sh"
             end
         end
         bass 'source "$HOME/.nvm/nvm.sh" --no-use; nvm' (string join ' ' -- $arguments | string collect --allow-empty)
+    end
+
+    if status is-interactive
+        nvm use --silent default
     end
 end
