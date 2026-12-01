@@ -6,7 +6,7 @@ Personal macOS operation, ownership and recovery: [v1 guide](docs/macos-v1.md).
 >
 > Classic NVM and Gentle Shell remain separately managed; Docker Desktop is outside Nix. The initial profile does not expose Node, npm or Volta. Home Manager still generates profile links and other machinery, which must be inspected for collisions.
 > The classic NVM Fish integration selects `nvm use --silent default` on interactive startup, making Node/npm available without a manual selection. Noninteractive shells retain explicit version selection; `nvm use <version>` still switches versions.
-> The final `zzzz-path-dedup.fish` startup file removes exact duplicate PATH entries in interactive Fish, preserving their first occurrence and executable priority. It does not resolve symlinks, remove tools or change noninteractive shells.
+> The `zzzz-path-dedup.fish` startup file removes exact duplicate PATH entries when sourced and before each interactive Fish prompt, including duplicates added later by `config.fish`, preserving their first occurrence and executable priority. It does not resolve symlinks, remove tools or change noninteractive shells.
 >
 > **Do not activate yet:** review generated targets, backups and restoration first. Even the initial generation can remove old Home Manager links or launch agents and uses `rsync --delete` inside `Library/Fonts/HomeManager`; it also manages profile and GC-root links. The full profile additionally requires independent review of destructive copy operations and service migration. Building is not activation.
 

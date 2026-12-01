@@ -18,7 +18,7 @@ Nix also supplies Fish, Git and Neovim, but they are not currently preferred ove
 ## Configuration boundaries
 
 - `gentleman` supplies packages, not the full configuration modules.
-- `fish/conf.d/gentle-shell.fish`, `zz-classic-nvm.fish` and `zzzz-path-dedup.fish` contain the dedicated startup integrations. The last file removes exact duplicate PATH entries in interactive Fish, preserving the first occurrence; noninteractive shells are unchanged. Their `fish.nix` mappings apply only to a future full-profile activation.
+- `fish/conf.d/gentle-shell.fish`, `zz-classic-nvm.fish` and `zzzz-path-dedup.fish` contain the dedicated startup integrations. The last file removes exact duplicate PATH entries when sourced and before each interactive Fish prompt, preserving the first occurrence even when `config.fish` prepends paths later; noninteractive shells are unchanged. Their `fish.nix` mappings apply only to a future full-profile activation.
 - Classic NVM selects `default` on interactive startup. Change versions normally with `nvm use <version>`; no Node versions or global packages were migrated.
 - Neovim's TypeScript and Biome extras are separate imports. Preserve the existing lockfile, theme and keymap differences unless a specific migration requires changing them. Do not run `nvim.nix` over the live directory: its activation deletes it first.
 - OmniWM settings remain GUI-managed and host-specific. `Ctrl+Option+Enter` was assigned to non-native fullscreen. Start at Login is intentionally deferred. Do not import another machine's window/display IDs.
