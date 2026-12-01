@@ -10,48 +10,50 @@ return {
     -- Required.
     "nvim-lua/plenary.nvim",
   },
-  opts = {
-    legacy_commands = false,
-    workspaces = {
-      {
-        name = "GentlemanNotes", -- Name of the workspace
-        path = os.getenv("HOME") .. "/.config/obsidian", -- Path to the notes directory
+  opts = function()
+    return {
+      legacy_commands = false,
+      workspaces = {
+        {
+          name = "GentlemanNotes", -- Name of the workspace
+          path = os.getenv("HOME") .. "/.config/obsidian", -- Path to the notes directory
+        },
       },
-    },
-    completion = {
-      cmp = true,
-    },
-    picker = {
-      -- Set your preferred picker. Can be one of 'telescope.nvim', 'fzf-lua', 'mini.pick' or 'snacks.picker'.
-      name = "snacks.picker",
-    },
-    -- Optional, define your own callbacks to further customize behavior.
-    callbacks = {
-      -- Runs anytime you enter the buffer for a note.
-      -- NOTE: Breaking change in obsidian.nvim - callback now receives only (note), not (client, note)
-      enter_note = function(note)
-        if not note then return end
-        -- Setup keymaps for obsidian notes
-        vim.keymap.set("n", "gf", function()
-          return require("obsidian").util.gf_passthrough()
-        end, { buffer = note.bufnr, expr = true, desc = "Obsidian follow link" })
+      completion = {
+        cmp = true,
+      },
+      picker = {
+        -- Resolve the Snacks identifier after the installed Obsidian plugin is loaded.
+        name = require("obsidian.config").Picker.snacks,
+      },
+      -- Optional, define your own callbacks to further customize behavior.
+      callbacks = {
+        -- Runs anytime you enter the buffer for a note.
+        -- NOTE: Breaking change in obsidian.nvim - callback now receives only (note), not (client, note)
+        enter_note = function(note)
+          if not note then return end
+          -- Setup keymaps for obsidian notes
+          vim.keymap.set("n", "gf", function()
+            return require("obsidian").util.gf_passthrough()
+          end, { buffer = note.bufnr, expr = true, desc = "Obsidian follow link" })
 
-        vim.keymap.set("n", "<leader>ch", function()
-          return require("obsidian").util.toggle_checkbox()
-        end, { buffer = note.bufnr, desc = "Toggle checkbox" })
+          vim.keymap.set("n", "<leader>ch", function()
+            return require("obsidian").util.toggle_checkbox()
+          end, { buffer = note.bufnr, desc = "Toggle checkbox" })
 
-        vim.keymap.set("n", "<cr>", function()
-          return require("obsidian").util.smart_action()
-        end, { buffer = note.bufnr, expr = true, desc = "Obsidian smart action" })
-      end,
-    },
+          vim.keymap.set("n", "<cr>", function()
+            return require("obsidian").util.smart_action()
+          end, { buffer = note.bufnr, expr = true, desc = "Obsidian smart action" })
+        end,
+      },
 
-    -- Settings for templates
-    templates = {
-      subdir = "templates", -- Subdirectory for templates
-      date_format = "%Y-%m-%d-%a", -- Date format for templates
-      gtime_format = "%H:%M", -- Time format for templates
-      tags = "", -- Default tags for templates
-    },
-  },
+      -- Settings for templates
+      templates = {
+        subdir = "templates", -- Subdirectory for templates
+        date_format = "%Y-%m-%d-%a", -- Date format for templates
+        gtime_format = "%H:%M", -- Time format for templates
+        tags = "", -- Default tags for templates
+      },
+    }
+  end,
 }
