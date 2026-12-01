@@ -15,6 +15,10 @@ LAZYVIM_ROOT="$HOME/.local/share/nvim/lazy/LazyVim" \
 
 The fixture captures the configuration passed to `lazy.setup`; it does not bootstrap, install, update or execute plugins. It checks the separate TypeScript and Biome extras and preserves the existing Prettier, ESLint and plugin imports. An optional first argument selects a different `lua/config/lazy.lua` file.
 
+## Obsidian picker compatibility
+
+Run `tests/nvim/obsidian-picker.test.lua` with `OBSIDIAN_ROOT`, `SNACKS_ROOT` and `PLENARY_ROOT` pointing to existing installed plugin directories, using `nvim --headless -u NONE -i NONE -l` and a temporary HOME/XDG environment. An optional first argument selects the Obsidian configuration file. This resolves the actual installed picker and verifies preserved options; it does not initialize Obsidian, open a vault or install plugins. The configuration defers picker selection until the installed plugin is loaded, using its `Picker.snacks` enum rather than assuming a literal name across versions.
+
 ## Native toolchain smoke check
 
 `toolchain-smoke.lua` checks real vtsls attachment, string-method completion, TypeScript diagnostic 2322 and exact Prettier output. It does not initialize LazyVim or modify the system clipboard. Run only against a disposable project with local TypeScript, `@vtsls/language-server` and Prettier packages. The observed fixture used versions 5.9.3, 0.3.0 and 3.10.1 respectively.
