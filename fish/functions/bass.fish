@@ -17,8 +17,13 @@ function bass
     return $bass_status
   end
 
-  source $script_file
-  set -l source_status $status
+  set -l source_status
+  begin
+    # Do not trace environment values from the generated script.
+    set -l fish_trace
+    source $script_file
+    set source_status $status
+  end
   command rm -f -- $script_file
   return $source_status
 end
