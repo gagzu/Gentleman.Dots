@@ -3,6 +3,8 @@
 > **Staged personal macOS profiles:** `gentleman` is the initial Apple Silicon tools-only profile for `gagzu`; it does not import the configuration or service modules described below. `gentleman-full` retains the complete personal configuration for later comparison and migration. `gentleman-macos-arm` and `gentleman-macos-intel` retain the full configuration for their respective architectures; OmniWM requires Apple Silicon and macOS 26+.
 >
 > Classic NVM and Gentle Shell remain separately managed; Docker Desktop is outside Nix. The initial profile does not expose Node, npm or Volta. Home Manager still generates profile links and other machinery, which must be inspected for collisions.
+> The classic NVM Fish integration selects `nvm use --silent default` on interactive startup, making Node/npm available without a manual selection. Noninteractive shells retain explicit version selection; `nvm use <version>` still switches versions.
+> The final `zzzz-path-dedup.fish` startup file removes exact duplicate PATH entries in interactive Fish, preserving their first occurrence and executable priority. It does not resolve symlinks, remove tools or change noninteractive shells.
 >
 > **Do not activate yet:** review generated targets, backups and restoration first. Even the initial generation can remove old Home Manager links or launch agents and uses `rsync --delete` inside `Library/Fonts/HomeManager`; it also manages profile and GC-root links. The full profile additionally requires independent review of destructive copy operations and service migration. Building is not activation.
 
