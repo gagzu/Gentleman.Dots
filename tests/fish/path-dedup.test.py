@@ -15,6 +15,9 @@ with tempfile.TemporaryDirectory(prefix='fish-path-dedup-') as scratch:
         ('interactive stable precedence and idempotence', ['-i'],
          setup + source + source + 'printf "%s\\n" $PATH',
          '/fixture/nvm\n/opt/homebrew/bin\n/fixture/nix profile\n/usr/bin\n/bin\n'),
+        ('duplicates added by config.fish before first prompt', ['-i'],
+         setup + source + 'set -gx PATH /usr/bin $PATH /bin; emit fish_prompt; printf "%s\\n" $PATH',
+         '/usr/bin\n/fixture/nvm\n/opt/homebrew/bin\n/fixture/nix profile\n/bin\n'),
         ('noninteractive unchanged', [], setup + source + 'printf "%s\\n" $PATH',
          '\n'.join(paths) + '\n'),
     ]
