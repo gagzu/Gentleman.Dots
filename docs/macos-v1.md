@@ -20,6 +20,7 @@ Nix also supplies Fish, Git and Neovim, but they are not currently preferred ove
 - `gentleman` supplies packages, not the full configuration modules.
 - `fish/conf.d/gentle-shell.fish`, `zz-classic-nvm.fish` and `zzzz-path-dedup.fish` contain the dedicated startup integrations. The last file removes exact duplicate PATH entries when sourced and before each interactive Fish prompt, preserving the first occurrence even when `config.fish` prepends paths later; noninteractive shells are unchanged. Their `fish.nix` mappings apply only to a future full-profile activation.
 - Classic NVM selects `default` on interactive startup. Change versions normally with `nvm use <version>`; no Node versions or global packages were migrated.
+- Obsidian resolves Snacks through the installed plugin's `Picker.snacks` enum when its options are evaluated. This avoids assuming that `snacks.picker` is a valid identifier in every installed Obsidian version; no vault content is migrated.
 - Neovim's TypeScript and Biome extras are separate imports. Preserve the existing lockfile, theme and keymap differences unless a specific migration requires changing them. Do not run `nvim.nix` over the live directory: its activation deletes it first.
 - OmniWM settings remain GUI-managed and host-specific. `Ctrl+Option+Enter` was assigned to non-native fullscreen. Start at Login is intentionally deferred. Do not import another machine's window/display IDs.
 - No complete Fish, Ghostty, Herdr or Neovim configuration replacement is part of this v1.
@@ -54,7 +55,7 @@ cd ~/.local/state/gentleman-backups/macos-v1-20261201-203847
 shasum -a 256 -c configs.tar.sha256
 ```
 
-Restoration has not been tested or performed. Before restoring, preserve newer work, extract only into private staging, compare the affected files and restore only the explicitly selected paths. Do not unpack over HOME or replace whole directories blindly. Earlier timestamped per-file backups also preserve the NVM and Neovim changes.
+Restoration has not been tested or performed. Before restoring, preserve newer work, extract only into private staging, compare the affected files and restore only the explicitly selected paths. Do not unpack over HOME or replace whole directories blindly. Earlier timestamped per-file backups also preserve the NVM and Neovim changes. The aggregate snapshot predates the later Obsidian-picker and Fish prompt-order corrections; their `.before-picker-fix-*` and `.before-prompt-fix-*` files preserve the immediate pre-correction state.
 
 A Home Manager generation rollback does not undo manual edits, application installations or all service changes. Do not uninstall Nix, revert services or remove Homebrew as a recovery shortcut.
 
