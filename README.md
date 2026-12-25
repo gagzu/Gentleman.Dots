@@ -1,6 +1,10 @@
 # Gentleman.Dots
 
-> **Important Notice (January 2026)**: Anthropic has blocked third-party tools (OpenCode, Crush, etc.) from using Claude Max subscriptions. OAuth tokens are now restricted to Claude Code only. This config now uses **Claude Code as the primary AI assistant** in Neovim, and **OpenCode with API key** as secondary option.
+> **Staged personal macOS profiles:** `gentleman` is the initial Apple Silicon tools-only profile for `gagzu`; it does not import the configuration or service modules described below. `gentleman-full` retains the complete personal configuration for later comparison and migration. `gentleman-macos-arm` and `gentleman-macos-intel` retain the full configuration for their respective architectures; OmniWM requires Apple Silicon and macOS 26+.
+>
+> Classic NVM and Gentle Shell remain separately managed; Docker Desktop is outside Nix. The initial profile does not expose Node, npm or Volta. Home Manager still generates profile links and other machinery, which must be inspected for collisions.
+>
+> **Do not activate yet:** review generated targets, backups and restoration first. Even the initial generation can remove old Home Manager links or launch agents and uses `rsync --delete` inside `Library/Fonts/HomeManager`; it also manages profile and GC-root links. The full profile additionally requires independent review of destructive copy operations and service migration. Building is not activation.
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/9fcb1b15-89db-404e-b0f3-107801bd9115" />
 
@@ -8,28 +12,24 @@
 
 ## Description
 
-This repository provides a complete, declarative development environment configuration using Nix Flakes and Home Manager. Everything is configured through local modules and automatically installs all dependencies.
+This repository provides development environment modules using Nix Flakes and Home Manager. The lists below describe the retained full personal profile; the initial `gentleman` profile supplies tools without those configurations. Other modules remain available in the repository.
 
 ### 🛠️ Development Tools & Languages
 
-- **Languages**: Node.js, Bun, Cargo/Rust, Go, GCC
-- **Package Managers**: Volta (Node.js), Cargo, Bun
+- **Languages**: Classic NVM-managed Node.js, Bun, Cargo/Rust, Go, GCC
+- **Package Managers**: pnpm, Cargo, Bun
 - **Build Tools**: Nil (Nix LSP), Nixd (Nix language server)
 - **Utilities**: jq, bash, fd, ripgrep, coreutils, unzip, bat, yazi
 
 ### 🐚 Shell Configurations
 
 - **Fish Shell**: Complete configuration with 400+ command completions
-- **Nushell**: Modern shell with custom config and environment setup
-- **Zsh**: Traditional shell with modern enhancements
 - **Starship**: Cross-shell prompt with custom configuration
 
 ### 🖥️ Terminal Emulators
 
 - **Ghostty**: Modern GPU-accelerated terminal with custom themes
-- **WezTerm**: Feature-rich terminal with Lua configuration
-- **Tmux**: Terminal multiplexer with custom key bindings
-- **Zellij**: Modern terminal workspace (optional - see customization)
+- **Herdr**: Terminal workspace and agent multiplexer
 
 ### ⚡ Development Environment
 
@@ -40,11 +40,7 @@ This repository provides a complete, declarative development environment configu
 
 ### 🤖 AI Integrations
 
-- **Claude Code CLI**: Primary AI coding assistant with 35 skills, SDD orchestrator workflow, Engram persistent memory, and custom Gentleman persona
-- **OpenCode**: Multi-model AI assistant with 12 agents (gentleman, sdd-orchestrator, dangerous-gentleman + 9 SDD sub-agents), same 35 skills, multi-provider support
-- **Engram**: Persistent memory system for cross-session context and SDD artifact storage
-- **MCP Servers**: Context7 (documentation), Notion (knowledge management)
-- **Gemini CLI**: Google's AI assistant (optional)
+- **Gentle Shell**: Existing separate installation, exposed to Fish by a dedicated integration; the profile does not import agent modules.
 
 ### 🔧 System Utilities
 
@@ -53,11 +49,10 @@ This repository provides a complete, declarative development environment configu
 - **Atuin**: Enhanced shell history
 - **Carapace**: Universal shell completions
 - **FZF**: Fuzzy finder integration
-- **Raycast Scripts**: Custom automation scripts for display management
 
 ### 🪟 Window Management (macOS)
 
-- **OmniWM** (current Home Manager default): Apple Silicon, macOS 26+; [migration and login setup](docs/omniwm-migration.md)
+- **OmniWM** (full profile only; deferred from the initial profile): Apple Silicon, macOS 26+; [migration and login setup](docs/omniwm-migration.md)
 - **Yabai + Skhd + SketchyBar** (legacy): kept for recovery, not imported or started by the default flake
 - **Nehir / Aerospace**: Alternative window managers (optional)
 
@@ -68,7 +63,7 @@ This repository provides a complete, declarative development environment configu
 - **Nerd Fonts**: Iosevka Term for consistent typography
 - **Declarative Configuration**: Everything version-controlled and reproducible
 
-The flake automatically handles system-specific configurations, installs all dependencies, and sets up your complete development environment with a single command.
+The profiles describe intended environments; neither a build nor their presence implies activation.
 
 ---
 
@@ -76,30 +71,27 @@ The flake automatically handles system-specific configurations, installs all dep
 
 ### 🎯 What You Get
 
-- **Zero Configuration**: Everything works out of the box
-- **Declarative**: Version-controlled, reproducible environment
-- **Modern Toolchain**: Latest development tools and utilities
-- **AI-Enhanced**: Multiple AI coding assistants integrated
-- **Shell Agnostic**: Fish, Nushell, and Zsh all configured
-- **Terminal Flexibility**: Multiple terminal emulators supported
-- **macOS Optimized**: Specifically tuned for macOS workflows
+- **Declarative**: Version-controlled macOS profile
+- **Toolchain**: Fish, classic NVM, development tools and editors
+- **Existing integration**: Gentle Shell remains separately managed
 
 ### 🔧 Technical Stack
 
 | Category            | Tools                                     |
 | ------------------- | ----------------------------------------- |
 | **Package Manager** | Nix with Flakes + Home Manager            |
-| **Shells**          | Fish, Nushell, Zsh with Starship prompt   |
-| **Terminals**       | Ghostty, WezTerm, Tmux, Zellij (optional) |
+| **Shell**           | Fish with Starship prompt                  |
+| **Terminal**        | Ghostty and Herdr                          |
 | **Editor**          | Neovim (LazyVim) + Zed                    |
-| **Languages**       | Node.js, Rust, Go, with Volta management  |
-| **AI Tools**        | Claude Code, OpenCode (12 agents), Engram, Herdr, Context7, Notion MCP |
+| **Languages**       | Classic NVM-managed Node.js, Rust, Go, Bun |
+| **AI Tools**        | Existing Gentle Shell installation        |
 | **Navigation**      | Television, Yazi, Oil.nvim, Zoxide        |
 | **Development**     | Git, GitHub CLI, Lazy Git                 |
 | **Window Manager**  | OmniWM (current); Yabai + Skhd + SketchyBar (legacy) |
-| **Automation**      | Raycast Scripts                           |
 
 ### 📁 Project Structure
+
+This tree includes available upstream modules, not just imports selected by the personal profile.
 
 ```
 .
@@ -166,6 +158,8 @@ The flake automatically handles system-specific configurations, installs all dep
 
 ## 🐧 Linux Users: Important Configuration
 
+The personal flake targets macOS only. The following is historical upstream guidance, not a tested Linux profile; its module list is not the current selection.
+
 **If you're using Linux, you MUST disable macOS-specific modules before running the installation.**
 
 The following modules are **macOS-only** and will fail on Linux:
@@ -179,32 +173,7 @@ The following modules are **macOS-only** and will fail on Linux:
 
 ### How to Disable macOS Modules
 
-Edit `flake.nix` and comment out these lines in the `modules` array (around line 40-57):
-
-```nix
-modules = [
-  ./nushell.nix
-  ./ghostty.nix
-  ./zed.nix
-  ./television.nix
-  ./wezterm.nix
-  # ./zellij.nix  # Optional - uncomment if you want Zellij
-  ./tmux.nix
-  ./fish.nix
-  ./starship.nix
-  ./nvim.nix
-  ./zsh.nix
-  ./oil-scripts.nix
-  ./opencode.nix
-  ./claude.nix
-  # ─── macOS ONLY - Comment these on Linux ───
-  # ./omniwm.nix       # ← Comment this line
-  # ./raycast.nix      # ← Comment this line
-  {
-    # ... rest of config
-```
-
-The default flake does not add the legacy window-manager packages to `home.packages`.
+The full profile imports `omniwm.nix`; Linux support requires removing or replacing macOS-specific modules and reviewing the remaining modules for compatibility. The flake does not add the legacy window-manager packages to `home.packages`.
 
 ### Additional Linux Changes
 
@@ -273,7 +242,7 @@ For window management on Linux, consider:
 
 ## 🪟 OmniWM Window Manager (macOS)
 
-The default Home Manager flake uses OmniWM on Apple Silicon with macOS 26 or later. It preserves an existing app and GUI-managed settings; otherwise activation installs the Homebrew cask. Enable **Start at Login** yourself in OmniWM, then verify it in macOS Login Items. No additional launch agent is created.
+The full Home Manager profile uses OmniWM on Apple Silicon with macOS 26 or later; the initial tools-only profile defers it. It preserves an existing app and GUI-managed settings; otherwise activation installs the Homebrew cask. Enable **Start at Login** yourself in OmniWM, then verify it in macOS Login Items. No additional launch agent is created.
 
 See the [migration guide](docs/omniwm-migration.md) for the legacy service cleanup, failure behavior, and tests. Nehir and the old yabai/skhd/SketchyBar modules remain in the repository but are not imported.
 
@@ -320,6 +289,8 @@ brew services stop sketchybar
 
 ## ⚡ Raycast Scripts
 
+These upstream scripts and `raycast.nix` are not imported by the personal profile.
+
 Custom Raycast automation scripts for display and system management:
 
 | Script | Description |
@@ -344,6 +315,8 @@ Custom Raycast automation scripts for display and system management:
 ---
 
 ## Installation Steps (for macOS)
+
+The following upstream instructions are reference only. Installing Nix is a separate setup step; do not run `home-manager switch` for this migration without a separate activation decision and review of generated targets and backups. The full profile additionally requires destructive-copy and service-migration review.
 
 ### 1. Install the Nix Package Manager
 
@@ -374,9 +347,9 @@ _(This is necessary because support for flakes and the new Nix command is still 
 
 ### 3. Configure Your Username
 
-The flake has Intel and Apple Silicon targets, but the default OmniWM module requires Apple Silicon and macOS 26+. Disable or replace that module before activating an Intel configuration.
+The flake has Intel and Apple Silicon full targets, but their OmniWM module requires Apple Silicon and macOS 26+. Disable or replace that module before activating an Intel configuration.
 
-You only need to update the `username` variable at the top of `flake.nix` (around line 20):
+The `username` variable at the top of `flake.nix` is already set to `gagzu`. For a different user, change it there:
 
 ```nix
 # ─── User Configuration ───
@@ -388,7 +361,7 @@ This single variable is used for both `home.username` and `home.homeDirectory`, 
 
 ### 4. Install Terminal Emulators (Optional)
 
-Configurations are automatically applied. Choose your preferred terminal:
+The full personal profile selects Ghostty configuration; the initial profile does not. WezTerm remains available as an upstream module but is not selected:
 
 - **Ghostty** (Recommended): <https://ghostty.org/download>
   - Reload config with **Shift + Cmd + ,**
@@ -419,7 +392,7 @@ custom-shader = ~/.config/ghostty/shaders/cursor_smear_gentleman.glsl
 
 ### 5. Window Management Options
 
-> **Current default: OmniWM.** See [OmniWM Window Manager](#-omniwm-window-manager-macos) above.
+> **Full profile: OmniWM; initial profile: deferred.** See [OmniWM Window Manager](#-omniwm-window-manager-macos) above.
 > The Yabai/Skhd options below are legacy and no longer imported by `flake.nix`.
 
 #### Option A: Yabai + Skhd (legacy)
@@ -475,7 +448,7 @@ nix-shell '<home-manager>' -A install
 
 ### 7. Run the Installation
 
-Once you have cloned the repository and are **inside its directory**, run the command for your system.
+These commands are reference examples, not authorization to activate. After a separate review and decision, run the applicable command from inside the repository. `gentleman` selects the initial tools-only profile; `gentleman-full` selects the full Apple Silicon configuration.
 
 **⚠️ Important:** You must be in the root of this project directory for the command to work, as it uses `.` to find the `flake.nix` file.
 
@@ -494,7 +467,7 @@ home-manager switch --flake .#gentleman
 
 - **Intel Macs**: the `gentleman-macos-intel` target requires disabling or replacing `omniwm.nix` before activation; OmniWM rejects Intel before the Home Manager write boundary.
 
-_(These commands apply the configuration defined in the flake, installing all dependencies and applying the necessary settings.)_
+_(Switching writes Home Manager profile links and generated targets. The full profile additionally applies configuration and service actions; review its effects separately.)_
 
 ### 8. Verify Installation
 
@@ -502,24 +475,12 @@ _(These commands apply the configuration defined in the flake, installing all de
 
 ### 9. Default Shell
 
-Now run the following script to add `Nushell`, `Fish` or `Zsh` to your list of available shells and select it as the default one:
+The initial profile supplies Fish without configuring it. The following upstream command changes the login shell; do not run it as part of the pending migration.
 
 **Fish (Recommended):**
 
 ```bash
 shellPath="$HOME/.local/state/nix/profiles/home-manager/home-path/bin/fish" && sudo sh -c "grep -Fxq '$shellPath' /etc/shells || echo '$shellPath' >> /etc/shells" && sudo chsh -s "$shellPath" "$USER"
-```
-
-**Nushell:**
-
-```bash
-shellPath="$HOME/.local/state/nix/profiles/home-manager/home-path/bin/nu" && sudo sh -c "grep -Fxq '$shellPath' /etc/shells || echo '$shellPath' >> /etc/shells" && sudo chsh -s "$shellPath" "$USER"
-```
-
-**Zsh:**
-
-```bash
-shellPath="$HOME/.local/state/nix/profiles/home-manager/home-path/bin/zsh" && sudo sh -c "grep -Fxq '$shellPath' /etc/shells || echo '$shellPath' >> /etc/shells" && sudo chsh -s "$shellPath" "$USER"
 ```
 
 ---
@@ -536,28 +497,17 @@ shellPath="$HOME/.local/state/nix/profiles/home-manager/home-path/bin/zsh" && su
 
 ### 📍 File Locations
 
-Configurations are automatically deployed to:
+On eventual full-profile activation, selected configurations target locations including:
 
 | Tool              | Location                                 |
 | ----------------- | ---------------------------------------- |
-| **Nushell**       | `~/Library/Application Support/nushell/` |
 | **Fish**          | `~/.config/fish/`                        |
 | **Ghostty**       | `~/.config/ghostty/`                     |
-| **WezTerm**       | `~/.wezterm.lua`                         |
 | **Neovim**        | `~/.config/nvim/`                        |
 | **Zed**           | `~/Library/Application Support/Zed/`     |
 | **Starship**      | `~/.config/starship.toml`                |
-| **Tmux**          | `~/.config/tmux/`                        |
-| **Zellij**        | `~/.config/zellij/` (optional)           |
 | **Television**    | `~/.config/television/`                  |
-| **Claude Code**   | `~/.claude/`                             |
-| **OpenCode**      | `~/.config/opencode/`                    |
-| **Engram**        | `~/go/bin/engram` (managed by `engram.nix`) |
 | **OmniWM**        | `~/.config/omniwm/` (managed by the app) |
-| **Yabai**         | `~/.config/yabai/` (legacy)              |
-| **Skhd**          | `~/.config/skhd/` (legacy)               |
-| **SketchyBar**    | `~/.config/sketchybar/` (legacy)         |
-| **Raycast**       | `~/Raycast Scripts/`                     |
 
 ### 🚀 Performance Features
 
@@ -570,11 +520,7 @@ Configurations are automatically deployed to:
 
 ### 🤖 AI Development Features
 
-- **Claude Code Integration**: Native AI coding assistant with 35 skills and SDD orchestrator
-- **OpenCode Multi-Agent**: 12 agents spanning multiple AI providers for SDD workflow
-- **Engram Memory**: Persistent cross-session memory for context and artifact storage
-- **MCP Servers**: Context7 for live documentation, Notion for knowledge management
-- **SDD Workflow**: Full Spec-Driven Development pipeline (explore → propose → spec → design → tasks → apply → verify → archive)
+Gentle Shell is separately managed. Claude Code, OpenCode and Engram modules below are upstream references, not imports in the personal profile.
 
 ### 🎨 Theming & Customization
 
@@ -648,58 +594,18 @@ home-manager switch --flake .#gentleman
 
 **Enabling Optional Configurations:**
 
-Some configurations are commented out by default. To enable them:
+The following upstream examples are not the personal profile. Do not activate changes until the pending review and validation are complete.
+
+Some upstream configurations can be added explicitly:
 
 1. **Zellij Terminal Workspace:**
-   ```bash
-   # Edit flake.nix and uncomment the Zellij line
-   sed -i '' 's|# ./zellij.nix|./zellij.nix|' flake.nix
-   
-   # Re-run the installation
-   nix run github:nix-community/home-manager -- switch --flake .#gentleman-macos-arm -b backup
-   ```
+   Zellij is not imported by the personal profile. Adding it requires an explicit module-selection change and separate review.
    
    Features:
    - Modern terminal multiplexer alternative to tmux
    - Vim-like keybindings with custom themes
    - Plugin system with status bar and session management
    - Custom layouts and workspace management
-
-   **Additional Configuration Required:**
-   After enabling Zellij, you need to update shell configurations to use Zellij instead of tmux:
-
-   **Fish Shell (`~/.config/fish/config.fish`):**
-   ```fish
-   # Change line ~31 from:
-   if not set -q TMUX; and not set -q ZED_TERMINAL
-       tmux
-   
-   # To:
-   if not set -q ZELLIJ; and not set -q ZED_TERMINAL
-       zellij
-   ```
-
-   **Zsh Shell (`~/.zshrc`):**
-   ```bash
-   # Change lines ~100-102 from:
-   WM_VAR="/$TMUX"
-   WM_CMD="tmux"
-   
-   # To:
-   WM_VAR="/$ZELLIJ"
-   WM_CMD="zellij"
-   ```
-
-   **Nushell (`~/.config/nushell/config.nu`):**
-   ```nu
-   # Change lines ~1015-1016 from:
-   let MULTIPLEXER = "tmux"
-   let MULTIPLEXER_ENV_PREFIX = "TMUX"
-   
-   # To:
-   let MULTIPLEXER = "zellij"
-   let MULTIPLEXER_ENV_PREFIX = "ZELLIJ"
-   ```
 
 2. **Gemini CLI Integration:**
    ```bash
@@ -718,7 +624,7 @@ Some configurations are commented out by default. To enable them:
 
 ## 🤖 Claude Code CLI Configuration
 
-This configuration includes a complete Claude Code CLI setup with custom skills, themes, and output styles.
+The repository retains this upstream Claude Code setup, but `claude.nix` is not imported by the personal profile.
 
 ### Claude Code Features
 
@@ -825,7 +731,7 @@ OpenCode shares all 35 skills with Claude Code and additionally includes:
 
 ## AI Configuration for Neovim
 
-This configuration includes support for the following AI tools:
+This upstream reference describes available plugin configurations, not agent modules selected by the personal flake. Gemini is disabled in the personal Neovim configuration. This configuration includes support for the following AI tools:
 
 - **Avante.nvim** - AI-powered coding assistant
 - **CopilotChat.nvim** - GitHub Copilot chat interface
@@ -865,12 +771,9 @@ This configuration includes support for the following AI tools:
 ### Important Notes
 
 - **Only enable ONE AI plugin at a time** to avoid conflicts and keybinding issues
-- **Required CLI tools** are automatically installed by the script:
-  - Claude Code CLI (`brew install --cask claude-code`)
-  - OpenCode CLI (`curl -fsSL https://opencode.ai/install | bash`)
-  - Gemini CLI (`brew install gemini-cli`)
+- **Required CLI tools** are not installed by the personal flake's excluded agent modules; review any upstream installer separately.
 - **API keys may be required** for some services - check each plugin's documentation
-- **Node.js 18+** is required for most AI plugins (automatically handled by the configuration)
+- **Node.js 18+** is required for most AI plugins; the personal profile uses classic NVM rather than installing Node through Nix.
 
 ### Switching Between AI Assistants
 

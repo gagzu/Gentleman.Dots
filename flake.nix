@@ -18,20 +18,15 @@
       
       # ─── User Configuration ───
       # Change this to your macOS username
-      username = "alanbuscaglia";
+      username = "gagzu";
 
       # Function to create home configuration for a specific system
-      mkHomeConfiguration = system:
+      mkHomeConfiguration = system: full:
         let
           pkgs = import nixpkgs {
             inherit system;
             config.allowUnfree = true;
           };
-          nodeWithoutNpm = pkgs.runCommand "nodejs-without-npm-${pkgs.nodejs.version}" { } ''
-            mkdir -p "$out/bin"
-            ln -s ${pkgs.nodejs}/bin/node "$out/bin/node"
-            ln -s ${pkgs.nodejs}/bin/corepack "$out/bin/corepack"
-          '';
           
           unstablePkgs = import nixpkgs-unstable {
             inherit system;
@@ -46,28 +41,17 @@
             inherit unstablePkgs;
           };
           
-          modules = [
-            ./nushell.nix  # Nushell configuration
+          modules = (if full then [
             ./ghostty.nix  # Ghostty configuration
-            ./alacritty.nix  # Alacritty configuration
             ./zed.nix  # Zed configuration
             ./television.nix  # Television configuration
-            ./wezterm.nix  # WezTerm configuration
-            ./kitty.nix  # Kitty configuration
-            ./zellij.nix  # Zellij configuration
-            ./tmux.nix  # Tmux configuration
-            ./tmux-agents.nix  # Tmux agent-state notifier (working/blocked/idle)
             ./fish.nix  # Fish shell configuration
             ./starship.nix  # Starship prompt configuration
             ./nvim.nix  # Neovim configuration
-            ./zsh.nix  # Zsh configuration
             ./oil-scripts.nix  # Oil.nvim scripts configuration
-            ./opencode.nix  # OpenCode AI assistant configuration
-            ./claude.nix  # Claude Code CLI configuration
-            ./engram.nix  # Engram memory layer for AI agents
             ./herdr.nix  # Herdr agent multiplexer configuration
             ./omniwm.nix  # OmniWM window manager; legacy modules remain available for recovery
-            ./raycast.nix  # Raycast scripts
+          ] else []) ++ [
             {
               # Personal data
               home.username = username;
@@ -77,17 +61,12 @@
               # Base packages that should be available everywhere
               home.packages = with pkgs; [
                 # ─── Terminals and utilities ───
-                zellij
-                tmux
                 fish
-                zsh
-                nushell
 
                 # ─── Window management (macOS) ───
                 # OmniWM is installed via its Homebrew cask only when missing.
 
                 # ─── Development tools ───
-                volta
                 carapace
                 zoxide
                 atuin
@@ -95,7 +74,6 @@
                 bash
                 starship
                 fzf
-                nodeWithoutNpm
                 unstablePkgs.pnpm
                 bun
                 cargo
@@ -118,19 +96,16 @@
 
                 # ─── Nerd Fonts ───
                 nerd-fonts.iosevka-term
-              ];
+              ] ++ (if full then [] else [ pkgs.python3 pkgs.git pkgs.gh ]);
 
-              # Enable programs explicitly (critical for binaries to appear)
-              # All program enables are centralized here
+              # Only the full profile manages program configuration.
               programs.neovim.enable = false;
-              programs.fish.enable = true;
-              programs.nushell.enable = true;
+              programs.fish.enable = full;
               programs.starship.enable = false;
-              programs.zsh.enable = false;  # Managed via home.file in zsh.nix
-              programs.git.enable = true;
-              programs.gh.enable = true;  # GitHub CLI
-              programs.home-manager.enable = true;
-              # Note: tmux is configured via home.file in tmux.nix, not programs.tmux
+              programs.zsh.enable = false;
+              programs.git.enable = full;
+              programs.gh.enable = full;
+              programs.home-manager.enable = full;
 
               # NOTE: home.sessionVariables removed - it generates a recursive .zshenv bug
               # XDG_CONFIG_HOME is set in shell configs instead
@@ -144,12 +119,13 @@
     {
       # Home Manager configurations for each system
       homeConfigurations = {
-        # macOS system configurations
-        "gentleman-macos-intel" = mkHomeConfiguration "x86_64-darwin";
-        "gentleman-macos-arm" = mkHomeConfiguration "aarch64-darwin";
-        
-        # Default to Apple Silicon
-        "gentleman" = mkHomeConfiguration "aarch64-darwin";
+        # Architecture-specific outputs retain the full configuration.
+        "gentleman-macos-intel" = mkHomeConfiguration "x86_64-darwin" true;
+        "gentleman-macos-arm" = mkHomeConfiguration "aarch64-darwin" true;
+        "gentleman-full" = mkHomeConfiguration "aarch64-darwin" true;
+
+        # Initial Apple Silicon profile: packages only, no configuration modules.
+        "gentleman" = mkHomeConfiguration "aarch64-darwin" false;
       };
     };
 }
