@@ -131,6 +131,7 @@
         "gentle-gagzu" = mkHomeConfiguration "aarch64-darwin" false [
           {
             home.file = {
+              ".config/fish/conf.d/zz-gentle-gagzu-fzfbat.fish".source = ./fish/conf.d/zz-gentle-gagzu-fzfbat.fish;
               ".config/fish/conf.d/zz-gentle-gagzu-path.fish".source = ./fish/conf.d/zz-gentle-gagzu-path.fish;
               ".config/fish/conf.d/zzzz-path-dedup.fish".source = ./fish/conf.d/zzzz-path-dedup.fish;
             };
