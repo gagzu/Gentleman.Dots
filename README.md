@@ -3,7 +3,7 @@
 Personal macOS operation, ownership and recovery: [v1 guide](docs/macos-v1.md).
 
 > **Staged personal macOS profiles:** `gentleman` is the initial Apple Silicon tools-only profile for `gagzu`; it does not import the configuration or service modules described below. `gentleman-full` retains the complete personal configuration for later comparison and migration. `gentleman-macos-arm` and `gentleman-macos-intel` retain the full configuration for their respective architectures; OmniWM requires Apple Silicon and macOS 26+.
-> `gentle-gagzu` starts with the same packages as `gentleman` and manages the personal interactive Fish `PATH`, its deduplication, and the `fzfbat` and `fzfnvim` aliases with `gruvbox-dark` previews. It does not import the full Fish configuration.
+> `gentle-gagzu` starts with the same packages as `gentleman` and manages the personal interactive Fish `PATH`, its deduplication, and the `fzfbat` and `fzfnvim` aliases with `gruvbox-dark` previews. It does not import the full Fish configuration. It also opts in to the one-time Neovim bootstrap described below.
 >
 > Classic NVM and Gentle Shell remain separately managed; Docker Desktop is outside Nix. The initial profile does not expose Node, npm or Volta. Home Manager still generates profile links and other machinery, which must be inspected for collisions.
 > The classic NVM Fish integration selects `nvm use --silent default` on interactive startup, making Node/npm available without a manual selection. Noninteractive shells retain explicit version selection; `nvm use <version>` still switches versions.
@@ -462,6 +462,14 @@ These commands are reference examples, not authorization to activate. After a se
 ```bash
 home-manager switch --flake .#gentleman
 ```
+
+**Opt in to the personal Apple Silicon setup, including the Neovim bootstrap:**
+
+```bash
+home-manager switch --flake .#gentle-gagzu
+```
+
+On activation, `gentle-gagzu` copies the tracked `nvim/` tree into `~/.config/nvim` only if that path is missing. The copy is writable, including `lazy-lock.json` and `lazyvim.json`. Any existing path—even an empty directory, regular file, or dangling symlink—is preserved and reported as skipped. Later activations do not update an existing copy or automatically reprovision it with repository changes. A dry run only reports what would happen.
 
 **Alternative: Specific system configurations:**
 
