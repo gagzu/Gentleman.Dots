@@ -21,7 +21,7 @@
       username = "gagzu";
 
       # Function to create home configuration for a specific system
-      mkHomeConfiguration = system: full:
+      mkHomeConfiguration = system: full: extraModules:
         let
           pkgs = import nixpkgs {
             inherit system;
@@ -113,19 +113,31 @@
               # Allow unfree packages
               nixpkgs.config.allowUnfree = true;
             }
-          ];
+          ] ++ extraModules;
         };
     in
     {
       # Home Manager configurations for each system
       homeConfigurations = {
         # Architecture-specific outputs retain the full configuration.
-        "gentleman-macos-intel" = mkHomeConfiguration "x86_64-darwin" true;
-        "gentleman-macos-arm" = mkHomeConfiguration "aarch64-darwin" true;
-        "gentleman-full" = mkHomeConfiguration "aarch64-darwin" true;
+        "gentleman-macos-intel" = mkHomeConfiguration "x86_64-darwin" true [];
+        "gentleman-macos-arm" = mkHomeConfiguration "aarch64-darwin" true [];
+        "gentleman-full" = mkHomeConfiguration "aarch64-darwin" true [];
 
         # Initial Apple Silicon profile: packages only, no configuration modules.
-        "gentleman" = mkHomeConfiguration "aarch64-darwin" false;
+        "gentleman" = mkHomeConfiguration "aarch64-darwin" false [];
+
+        # Adopt the personal setup one reviewed configuration at a time.
+        "gentle-gagzu" = mkHomeConfiguration "aarch64-darwin" false [
+          {
+            home.file = {
+              ".config/fish/conf.d/zz-gentle-gagzu-fzfbat.fish".source = ./fish/conf.d/zz-gentle-gagzu-fzfbat.fish;
+              ".config/fish/conf.d/zz-gentle-gagzu-fzfnvim.fish".source = ./fish/conf.d/zz-gentle-gagzu-fzfnvim.fish;
+              ".config/fish/conf.d/zz-gentle-gagzu-path.fish".source = ./fish/conf.d/zz-gentle-gagzu-path.fish;
+              ".config/fish/conf.d/zzzz-path-dedup.fish".source = ./fish/conf.d/zzzz-path-dedup.fish;
+            };
+          }
+        ];
       };
     };
 }
