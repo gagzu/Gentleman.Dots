@@ -110,3 +110,22 @@ with tempfile.TemporaryDirectory(prefix='personal-nvim-') as scratch:
         assert observed == (0, '', ''), observed
         assert target.lstat() == before and list(staged.iterdir()) == [staged / 'init.lua']
     print('PASS pinned mv leaves staged copy and destination intact on publish collision')
+
+    home = Path(scratch) / 'failed-copy'
+    home.mkdir()
+    startup = Path(scratch) / 'limit-copy.sh'
+    startup.write_text("trap '' XFSZ\nulimit -f 2\n")
+    result = subprocess.run(
+        [evaluated['bash'], '--noprofile', '--norc', '-eu', '-c',
+         evaluated['entry']['data']],
+        env={'HOME': str(home), 'PATH': '/usr/bin:/bin', 'TMPDIR': scratch,
+             'BASH_ENV': str(startup), 'LC_ALL': 'C'},
+        text=True, capture_output=True,
+    )
+    assert result.returncode == 1 and result.stdout == '', result
+    config = home / '.config'
+    assert not list(config.iterdir()), result.stderr
+    errors = result.stderr.splitlines()
+    assert errors and all(line.startswith('cp: ') and 'File too large' in line
+                          for line in errors), result.stderr
+    print('PASS failed copy leaves neither a published tree nor staging residue')

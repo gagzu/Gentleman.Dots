@@ -13,7 +13,8 @@ in
       else
         ${coreutils}/mkdir -p -- "$HOME/.config"
         stage="$(${coreutils}/mktemp -d -- "$HOME/.config/.nvim-bootstrap.XXXXXXXX")"
-        trap '${coreutils}/rm -rf -- "$stage"' EXIT
+        # A failed copy can leave directories with read-only store permissions.
+        trap '${coreutils}/chmod -R u+w -- "$stage"; ${coreutils}/rm -rf -- "$stage"' EXIT
         ${coreutils}/cp -R -- ${./nvim} "$stage/nvim"
         ${coreutils}/chmod -R u+w -- "$stage/nvim"
 
