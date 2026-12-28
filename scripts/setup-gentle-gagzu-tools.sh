@@ -137,7 +137,7 @@ gentle_shell_step() {
   fi
   kind="${found%%:*}"
   path="${found#*:}"
-  if [ ! -x "$path" ]; then
+  if [ ! -f "$path" ] || [ ! -x "$path" ]; then
     fail "Gentle Shell is present but not executable: $path"
   fi
   printf 'ok: Gentle Shell present at %s\n' "$path"

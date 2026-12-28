@@ -509,6 +509,67 @@ def test_gentle_shell_existing_is_preserved():
               and snapshot(home) == before_bad,
               repr((rc, out, err)))
 
+        case3, home3 = new_case(Path(raw))
+        dir_launcher = home3 / '.gentle-shell/bin/gentle-shell'
+        dir_launcher.mkdir(parents=True)
+        dir_launcher.chmod(0o755)
+        logs3 = []
+        for name in ('curl', 'npm', 'pnpm', 'open', 'git'):
+            stubs3, log3 = install_logging_stub(case3, name)
+            logs3.append(log3)
+        before3 = snapshot(home3)
+        rc, out, err, _ = run_script(case3, home3, ['--gentle-shell'],
+                                     path=str(stubs3) + ':/usr/bin:/bin')
+        check('searchable directory at off-PATH Gentle Shell launcher fails closed',
+              (rc, out, err) == (1, '',
+                                 f'error: Gentle Shell is present but not executable: {dir_launcher}\n')
+              and snapshot(home3) == before3
+              and all(not log.exists() for log in logs3),
+              repr((rc, out, err)))
+
+        case4, home4 = new_case(Path(raw))
+        target4 = case4 / 'launcher-target'
+        target4.mkdir()
+        dir_link = home4 / '.gentle-shell/bin/gentle-shell'
+        dir_link.parent.mkdir(parents=True)
+        os.symlink(target4, dir_link)
+        logs4 = []
+        for name in ('curl', 'npm', 'pnpm', 'open', 'git'):
+            stubs4, log4 = install_logging_stub(case4, name)
+            logs4.append(log4)
+        before4 = snapshot(home4)
+        rc, out, err, _ = run_script(case4, home4, ['--gentle-shell'],
+                                     path=str(stubs4) + ':/usr/bin:/bin')
+        check('symlink to directory at off-PATH Gentle Shell launcher fails closed',
+              (rc, out, err) == (1, '',
+                                 f'error: Gentle Shell is present but not executable: {dir_link}\n')
+              and snapshot(home4) == before4
+              and all(not log.exists() for log in logs4),
+              repr((rc, out, err)))
+
+        case5, home5 = new_case(Path(raw))
+        target5 = case5 / 'real-launcher'
+        target5.write_text('#!/bin/sh\nprintf ran > "' + str(case5 / 'ran') + '"\nexit 99\n')
+        target5.chmod(0o755)
+        file_link = home5 / '.gentle-shell/bin/gentle-shell'
+        file_link.parent.mkdir(parents=True)
+        os.symlink(target5, file_link)
+        logs5 = []
+        for name in ('curl', 'npm', 'pnpm', 'open', 'git'):
+            stubs5, log5 = install_logging_stub(case5, name)
+            logs5.append(log5)
+        before5 = snapshot(home5)
+        rc, out, err, _ = run_script(case5, home5, ['--gentle-shell'],
+                                     path=str(stubs5) + ':/usr/bin:/bin')
+        expected5 = (f'ok: Gentle Shell present at {file_link}\n'
+                     f'ok: Gentle Shell available in Fish through the bundle hook '
+                     f'({home5}/.gentle-shell/bin)\n')
+        check('symlink to executable Gentle Shell launcher is accepted without execution',
+              (rc, out, err) == (0, expected5, '')
+              and snapshot(home5) == before5 and not (case5 / 'ran').exists()
+              and all(not log.exists() for log in logs5),
+              repr((rc, out, err)))
+
         case2, home2 = new_case(Path(raw))
         pathbin = case2 / 'pathbin'
         pathbin.mkdir()
