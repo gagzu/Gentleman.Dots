@@ -129,15 +129,51 @@
 
         # Adopt the personal setup one reviewed configuration at a time.
         "gentle-gagzu" = mkHomeConfiguration "aarch64-darwin" false [
-          {
-            home.file = {
-              ".config/fish/conf.d/zz-gentle-gagzu-fzfbat.fish".source = ./fish/conf.d/zz-gentle-gagzu-fzfbat.fish;
-              ".config/fish/conf.d/zz-gentle-gagzu-fzfnvim.fish".source = ./fish/conf.d/zz-gentle-gagzu-fzfnvim.fish;
-              ".config/fish/conf.d/zz-gentle-gagzu-path.fish".source = ./fish/conf.d/zz-gentle-gagzu-path.fish;
-              ".config/fish/conf.d/zzzz-path-dedup.fish".source = ./fish/conf.d/zzzz-path-dedup.fish;
-            };
-          }
+          ({ lib, ... }: {
+            # The Fish tree is installed by scripts/setup-gentle-gagzu-fish.sh,
+            # not through per-file home.file links. Fail closed before
+            # cleanOldGen can remove links owned by older personal generations.
+            home.activation.gentleGagzuFishLegacyLinks =
+              lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+                legacy_links=(
+                  ".config/fish/conf.d/zz-gentle-gagzu-fzfbat.fish"
+                  ".config/fish/conf.d/zz-gentle-gagzu-fzfnvim.fish"
+                  ".config/fish/conf.d/zz-gentle-gagzu-path.fish"
+                  ".config/fish/conf.d/zzzz-path-dedup.fish"
+                )
+                is_legacy_managed_link() {
+                  [[ -L "$1" ]] && [[ "$(readlink "$1" || true)" == /nix/store/*-home-manager-files/* ]]
+                }
+                has_legacy=0
+                for relative in "''${legacy_links[@]}"; do
+                  if is_legacy_managed_link "$HOME/$relative"; then
+                    has_legacy=1
+                  fi
+                done
+                if (( has_legacy )); then
+                  printf 'error: refusing Home Manager activation: legacy gentle-gagzu Fish links would be removed by cleanOldGen:\n' >&2
+                  for relative in "''${legacy_links[@]}"; do
+                    if is_legacy_managed_link "$HOME/$relative"; then
+                      printf '  %s\n' "$relative" >&2
+                    fi
+                  done
+                  printf 'Run scripts/setup-gentle-gagzu-fish.sh --backup-and-install before switching.\n' >&2
+                  exit 1
+                fi
+              '';
+          })
         ];
       };
+
+      packages = nixpkgs.lib.genAttrs supportedSystems (system:
+        let
+          pkgs = import nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+          };
+        in
+        {
+          gentle-gagzu-fish-bundle = import ./fish/gentle-gagzu-bundle.nix { inherit pkgs; };
+        });
     };
 }
