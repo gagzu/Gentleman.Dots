@@ -17,7 +17,7 @@ The fixture captures the configuration passed to `lazy.setup`; it does not boots
 
 ## Obsidian picker compatibility
 
-Run `tests/nvim/obsidian-picker.test.lua` with `OBSIDIAN_ROOT`, `SNACKS_ROOT` and `PLENARY_ROOT` pointing to existing installed plugin directories, using `nvim --headless -u NONE -i NONE -l` and a temporary HOME/XDG environment. An optional first argument selects the Obsidian configuration file. This resolves the actual installed picker and verifies preserved options; it does not initialize Obsidian, open a vault or install plugins. The configuration defers picker selection until the installed plugin is loaded, using its `Picker.snacks` enum rather than assuming a literal name across versions.
+Run `tests/nvim/obsidian-picker.test.lua` with `OBSIDIAN_ROOT`, `SNACKS_ROOT` and `PLENARY_ROOT` pointing to existing installed plugin directories, using `nvim --headless -u NONE -i NONE -l` and a temporary HOME/XDG environment. An optional first argument selects the Obsidian configuration file. This resolves the actual installed picker, verifies preserved options, and checks that the normal-mode `<leader>oq` mapping matches the registered `:Obsidian quick_switch` subcommand via command-line completion. It does not initialize Obsidian, execute Quick Switch, open a vault or install plugins. The configuration defers picker selection until the installed plugin is loaded, using its `Picker.snacks` enum rather than assuming a literal name across versions.
 
 ## Native toolchain smoke check
 

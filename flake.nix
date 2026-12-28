@@ -129,6 +129,7 @@
 
         # Adopt the personal setup one reviewed configuration at a time.
         "gentle-gagzu" = mkHomeConfiguration "aarch64-darwin" false [
+          ./nvim-personal.nix
           {
             home.file = {
               ".config/fish/conf.d/zz-gentle-gagzu-fzfbat.fish".source = ./fish/conf.d/zz-gentle-gagzu-fzfbat.fish;
