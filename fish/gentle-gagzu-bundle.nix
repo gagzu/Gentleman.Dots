@@ -15,6 +15,8 @@ pkgs.runCommand "gentle-gagzu-fish-bundle" { } ''
   mkdir -p $out/completions $out/conf.d $out/functions $out/themes $out/vendor
 
   install -m 0644 ${./gentle-gagzu-bundle/config.fish} $out/config.fish
+  printf '\n' >> $out/config.fish
+  cat ${./gentle-gagzu-bundle/conf.d/gentle-gagzu-theme.fish} >> $out/config.fish
   install -m 0644 ${./gentle-gagzu-bundle/fish_plugins} $out/fish_plugins
   install -m 0644 ${./gentle-gagzu-bundle/fish_variables} $out/fish_variables
 
@@ -22,6 +24,7 @@ pkgs.runCommand "gentle-gagzu-fish-bundle" { } ''
   install -m 0644 ${upstreamFish}/completions/fisher.fish $out/completions/fisher.fish
   install -m 0644 ${upstreamFish}/completions/pj.fish $out/completions/pj.fish
 
+  install -m 0644 ${./gentle-gagzu-bundle/conf.d/gentle-gagzu-theme.fish} $out/conf.d/gentle-gagzu-theme.fish
   install -m 0644 ${./conf.d/gentle-shell.fish} $out/conf.d/gentle-shell.fish
   install -m 0644 ${./conf.d/zz-classic-nvm.fish} $out/conf.d/zz-classic-nvm.fish
   install -m 0644 ${./conf.d/zz-gentle-gagzu-fzfbat.fish} $out/conf.d/zz-gentle-gagzu-fzfbat.fish
@@ -31,6 +34,10 @@ pkgs.runCommand "gentle-gagzu-fish-bundle" { } ''
 
   install -m 0644 ${./functions/__bass.py} $out/functions/__bass.py
   install -m 0644 ${./functions/bass.fish} $out/functions/bass.fish
+  install -m 0644 ${./gentle-gagzu-bundle/functions/btd.fish} $out/functions/btd.fish
+  install -m 0644 ${./gentle-gagzu-bundle/functions/gs.fish} $out/functions/gs.fish
+  install -m 0644 ${./gentle-gagzu-bundle/functions/gs-ai.fish} $out/functions/gs-ai.fish
+  install -m 0644 ${./gentle-gagzu-bundle/functions/ll.fish} $out/functions/ll.fish
   install -m 0644 ${upstreamFish}/functions/fish_user_key_bindings.fish $out/functions/fish_user_key_bindings.fish
   install -m 0644 ${upstreamFish}/functions/fisher.fish $out/functions/fisher.fish
   install -m 0644 ${upstreamFish}/functions/pj.fish $out/functions/pj.fish
