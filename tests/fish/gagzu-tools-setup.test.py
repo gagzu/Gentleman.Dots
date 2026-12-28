@@ -45,10 +45,10 @@ that installs nothing until you confirm, and has no documented headless flag:
 Checksums:
   https://github.com/Gentleman-Programming/gentle-shell/releases/latest/download/gentle-shell-installers-SHA256SUMS.txt
 
-NVM setup requires bash, curl, env, mktemp, chmod, mkdir, mv, rm, and shasum
-or sha256sum. It runs the verified official install.sh with PROFILE=/dev/null
-in an isolated Bash environment without editing shell profiles, then runs
-"nvm install --lts" at execution time and verifies the default Node.
+NVM setup requires bash, curl, env, mktemp, chmod, mkdir, mv, rm, python3, and
+shasum or sha256sum. It stages the verified official install.sh with PROFILE=/dev/null
+in isolated Bash without profile edits, runs "nvm install --lts" at execution time,
+verifies the default Node, and publishes atomically without replacing existing paths.
 
 The script never installs through npm, never starts the Gentle Shell
 installer automatically, and performs no Home Manager activation.
@@ -357,11 +357,14 @@ nvm() {{
 
 def install_network_stubs(case, fixture, install_fixture, nvm_script,
                           fail_download=False, fail_url_substr='',
-                          corrupt_bootstrap=False):
+                          corrupt_bootstrap=False, concurrent_target=None):
     stubs = case / 'stubs'
     stubs.mkdir()
     log = case / 'curl.log'
     envlog = case / 'curl-env.log'
+    concurrent = ''
+    if concurrent_target is not None:
+        concurrent = f'mkdir -p {shlex.quote(str(concurrent_target))}; printf "competitor\\n" > {shlex.quote(str(concurrent_target / "sentinel"))};'
     body = f'''#!/bin/sh
 out=""
 url=""
@@ -387,7 +390,7 @@ case "$url" in
       cp {shlex.quote(str(install_fixture))} "$out"
     fi
     ;;
-  */nvm.sh) cp {shlex.quote(str(nvm_script))} "$out" ;;
+  */nvm.sh) {concurrent} cp {shlex.quote(str(nvm_script))} "$out" ;;
   */nvm-exec) printf '#!/bin/sh\\nexit 0\\n' > "$out" ;;
   */bash_completion) printf '# controlled stub\\n' > "$out" ;;
   *) exit 22 ;;
@@ -570,14 +573,28 @@ def test_nvm_existing_installations_skip_unchanged():
               and snapshot(home3) == before3 and not curl_log3.exists(),
               repr((rc, out, err)))
 
+        for label, xdg_name in [('XDG unset', None), ('XDG pointing elsewhere', 'other-xdg')]:
+            case4, home4 = new_case(Path(raw))
+            nvm4 = home4 / '.config/nvm'
+            (nvm4 / 'alias').mkdir(parents=True)
+            (nvm4 / 'nvm.sh').write_text('# home .config sentinel\n')
+            stubs4, curl_log4 = install_logging_stub(case4, 'curl')
+            before4 = snapshot(home4)
+            extra = {'XDG_CONFIG_HOME': str(home4 / xdg_name)} if xdg_name else {}
+            rc, out, err, _ = run_script(case4, home4, ['--nvm-lts'],
+                                         path=str(stubs4) + ':/usr/bin:/bin', env_extra=extra)
+            check(f'home .config NVM with {label} is preserved without a second NVM',
+                  (rc, out, err) == (0, f'skip: existing NVM installation at {nvm4}; no changes made\n', '')
+                  and snapshot(home4) == before4 and not curl_log4.exists(), repr((rc, out, err)))
+
 
 def minimal_path_without(case, omitted):
     bindir = case / 'minbin'
     bindir.mkdir()
-    for name in ('bash', 'env', 'mktemp', 'chmod', 'mkdir', 'mv', 'rm', 'shasum'):
+    for name in ('bash', 'env', 'mktemp', 'chmod', 'mkdir', 'mv', 'rm', 'shasum', 'python3'):
         if name == omitted:
             continue
-        found = shutil.which(name, path='/usr/bin:/bin') or shutil.which(name)
+        found = sys.executable if name == 'python3' else (shutil.which(name, path='/usr/bin:/bin') or shutil.which(name))
         if not found:
             continue
         os.symlink(found, bindir / name)
@@ -630,6 +647,28 @@ def test_nvm_prerequisites_and_network_fail_closed():
                       for line in curl_env3.read_text().splitlines()),
               repr((curl_log3.read_text(), curl_env3.read_text())))
 
+        case4, home4 = new_case(Path(raw))
+        fixture4, install4 = write_install_fixture(case4)
+        _, _, nvm_script4 = write_fake_nvm(case4, fixture4)
+        competitor = home4 / '.nvm'
+        stubs4, _, _ = install_network_stubs(case4, fixture4, install4, nvm_script4, concurrent_target=competitor)
+        rc, out, err, _ = run_script(case4, home4, ['--nvm-lts'], path=str(stubs4) + ':/usr/bin:/bin')
+        check('concurrent NVM target appearing during bootstrap is left untouched',
+              (rc, out, err) == (1, '', f'error: NVM installation appeared during setup: {competitor}\n')
+              and sorted(p.name for p in competitor.iterdir()) == ['sentinel']
+              and (competitor / 'sentinel').read_text() == 'competitor\n' and sorted(p.name for p in home4.iterdir()) == ['.nvm']
+              and f'NVM_DIR={competitor}' not in (case4 / 'nvm-env.log').read_text() and list((case4 / 'tmp').iterdir()) == [],
+              repr((rc, out, err, sorted(p.name for p in home4.iterdir()))))
+
+        case5, home5 = new_case(Path(raw))
+        stubs5, py_log = install_logging_stub(case5, 'python3')
+        _, curl_log5 = install_logging_stub(case5, 'curl')
+        before5 = snapshot(home5)
+        rc, out, err, _ = run_script(case5, home5, ['--nvm-lts'], path=str(stubs5) + ':/usr/bin:/bin')
+        check('unavailable atomic no-replace primitive fails closed before setup',
+              (rc, out, err) == (1, '', 'error: atomic no-replace rename is unavailable\n')
+              and snapshot(home5) == before5 and py_log.exists() and not curl_log5.exists(), repr((rc, out, err)))
+
 
 def test_nvm_fresh_lts_default_and_idempotency():
     with tempfile.TemporaryDirectory(prefix='gagzu-tools-nvm-fresh-') as raw:
@@ -659,7 +698,8 @@ def test_nvm_fresh_lts_default_and_idempotency():
                     f'installed: Node v24.0.0 (default)\n')
         check('fresh opt-in installs pinned classic NVM and executes nvm install --lts',
               (rc, out, err) == (0, expected, '')
-              and (home / '.nvm/nvm.sh').is_file(),
+              and (home / '.nvm/nvm.sh').is_file()
+              and (home / '.nvm/versions/node/v24.0.0/bin/node').is_file(),
               repr((rc, out, err)))
         nvm_calls = nvm_log.read_text().splitlines()
         check('first installed LTS Node is set as the default without prior alias',
@@ -672,7 +712,7 @@ def test_nvm_fresh_lts_default_and_idempotency():
         check('bootstrap runs isolated Bash with PROFILE=/dev/null and no ambient secret',
               any('PROFILE=/dev/null' in line and 'METHOD=script' in line
                   and 'NVM_INSTALL_VERSION=v0.42.0' in line
-                  and f'NVM_DIR={home}/.nvm' in line for line in env_lines)
+                  and f'NVM_DIR={home}/.gentle-gagzu-tools.' in line for line in env_lines)
               and all('SECRET=<unset>' in line and 'BASH_ENV=<unset>' in line
                       for line in env_lines),
               repr(env_lines))
@@ -729,6 +769,13 @@ def test_nvm_preserves_installer_provided_default_alias():
 
 
 def test_nvm_failures_report_explicit_state_without_success():
+    def retry_success(case_x, home_x, fixture_x, stubs_x):
+        write_fake_nvm(case_x, fixture_x, auto_default=False)
+        rc, out, err, _ = run_script(case_x, home_x, ['--nvm-lts'], path=str(stubs_x) + ':/usr/bin:/bin')
+        return ((rc, out, err) == (0, f'installed: NVM v0.42.0 at {home_x}/.nvm\ninstalled: Node v24.0.0 (default)\n', '')
+                and (home_x / '.nvm/alias/default').read_text() == 'v24.0.0\n'
+                and not any(p.name.startswith('.gentle-gagzu-tools.') for p in home_x.iterdir()))
+
     with tempfile.TemporaryDirectory(prefix='gagzu-tools-nvm-fail-') as raw:
         # Bootstrap extraction fails after verified bootstrap starts.
         case, home = new_case(Path(raw))
@@ -736,28 +783,26 @@ def test_nvm_failures_report_explicit_state_without_success():
         nvm_log, env_log, nvm_script = write_fake_nvm(case, fixture)
         stubs, _, _ = install_network_stubs(
             case, fixture, install_fixture, nvm_script, fail_url_substr='/nvm.sh')
+        before = snapshot(home)
         rc, out, err, _ = run_script(case, home, ['--nvm-lts'],
                                      path=str(stubs) + ':/usr/bin:/bin')
-        check('bootstrap download failure reports explicit failure and no success output',
+        check('bootstrap download failure reports explicit failure and leaves HOME unchanged',
               (rc, out, err) == (1, '', 'error: NVM bootstrap failed\n')
-              and not (home / '.nvm/nvm.sh').exists()
-              and not (home / '.nvm/alias/default').exists()
-              and not (home / '.gentle-shell').exists()
-              and list((case / 'tmp').iterdir()) == [],
+              and snapshot(home) == before and list((case / 'tmp').iterdir()) == [],
               repr((rc, out, err)))
 
-        # nvm install --lts fails.
+        # nvm install --lts fails; corrected retry must succeed.
         case2, home2 = new_case(Path(raw))
         fixture2, install2 = write_install_fixture(case2)
         _, _, nvm_script2 = write_fake_nvm(case2, fixture2, fail_install=True)
         stubs2, _, _ = install_network_stubs(case2, fixture2, install2, nvm_script2)
+        before2 = snapshot(home2)
         rc, out, err, _ = run_script(case2, home2, ['--nvm-lts'],
                                      path=str(stubs2) + ':/usr/bin:/bin')
-        check('nvm install --lts failure reports explicit failure without default alias',
+        check('nvm install --lts failure reports explicit failure and leaves HOME unchanged',
               (rc, out, err) == (1, '', 'error: nvm install --lts failed\n')
-              and not (home2 / '.nvm/alias/default').exists()
-              and not (home2 / '.gentle-shell').exists()
-              and list((case2 / 'tmp').iterdir()) == [],
+              and snapshot(home2) == before2 and list((case2 / 'tmp').iterdir()) == []
+              and retry_success(case2, home2, fixture2, stubs2),
               repr((rc, out, err)))
 
         # Default alias creation fails.
@@ -766,26 +811,27 @@ def test_nvm_failures_report_explicit_state_without_success():
         _, _, nvm_script3 = write_fake_nvm(
             case3, fixture3, auto_default=False, fail_alias=True)
         stubs3, _, _ = install_network_stubs(case3, fixture3, install3, nvm_script3)
+        before3 = snapshot(home3)
         rc, out, err, _ = run_script(case3, home3, ['--nvm-lts'],
                                      path=str(stubs3) + ':/usr/bin:/bin')
-        check('default alias failure reports explicit failure and no success output',
+        check('default alias failure reports explicit failure and leaves HOME unchanged',
               (rc, out, err) == (1, '', 'error: failed to set NVM default alias\n')
-              and not (home3 / '.nvm/alias/default').exists()
-              and list((case3 / 'tmp').iterdir()) == [],
+              and snapshot(home3) == before3 and list((case3 / 'tmp').iterdir()) == [],
               repr((rc, out, err)))
 
-        # Final verification fails.
+        # Final verification fails; corrected retry must succeed.
         case4, home4 = new_case(Path(raw))
         fixture4, install4 = write_install_fixture(case4)
         _, _, nvm_script4 = write_fake_nvm(
             case4, fixture4, auto_default=False, fail_use_default=True)
         stubs4, _, _ = install_network_stubs(case4, fixture4, install4, nvm_script4)
+        before4 = snapshot(home4)
         rc, out, err, _ = run_script(case4, home4, ['--nvm-lts'],
                                      path=str(stubs4) + ':/usr/bin:/bin')
-        check('postinstall verification failure reports explicit failure and no success',
+        check('postinstall verification failure reports explicit failure and leaves HOME unchanged',
               (rc, out, err) == (1, '', 'error: NVM postinstall verification failed\n')
-              and not (home4 / '.gentle-shell').exists()
-              and list((case4 / 'tmp').iterdir()) == [],
+              and snapshot(home4) == before4 and list((case4 / 'tmp').iterdir()) == []
+              and retry_success(case4, home4, fixture4, stubs4),
               repr((rc, out, err)))
 
 

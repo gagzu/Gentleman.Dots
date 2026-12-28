@@ -34,10 +34,10 @@ that installs nothing until you confirm, and has no documented headless flag:
 Checksums:
   https://github.com/Gentleman-Programming/gentle-shell/releases/latest/download/gentle-shell-installers-SHA256SUMS.txt
 
-NVM setup requires bash, curl, env, mktemp, chmod, mkdir, mv, rm, and shasum
-or sha256sum. It runs the verified official install.sh with PROFILE=/dev/null
-in an isolated Bash environment without editing shell profiles, then runs
-"nvm install --lts" at execution time and verifies the default Node.
+NVM setup requires bash, curl, env, mktemp, chmod, mkdir, mv, rm, python3, and
+shasum or sha256sum. It stages the verified official install.sh with PROFILE=/dev/null
+in isolated Bash without profile edits, runs "nvm install --lts" at execution time,
+verifies the default Node, and publishes atomically without replacing existing paths.
 
 The script never installs through npm, never starts the Gentle Shell
 installer automatically, and performs no Home Manager activation.
@@ -149,21 +149,28 @@ gentle_shell_step() {
   fi
 }
 
-nvm_existing_skip() {
-  local default_dir="$HOME/.nvm"
+nvm_existing_path() {
+  local default_dir="$HOME/.nvm" xdg_dir="${XDG_CONFIG_HOME:+${XDG_CONFIG_HOME}/nvm}"
   if [ -n "${NVM_DIR:-}" ] && [ "$NVM_DIR" != "$default_dir" ]; then
-    printf 'skip: NVM_DIR is set to %s; no changes made\n' "$NVM_DIR"
-    exit 0
+    printf '%s\n' "$NVM_DIR"
+  elif [ -e "$HOME/.config/nvm" ] || [ -L "$HOME/.config/nvm" ]; then
+    printf '%s\n' "$HOME/.config/nvm"
+  elif [ -n "$xdg_dir" ] && [ "$xdg_dir" != "$HOME/.config/nvm" ] && { [ -e "$xdg_dir" ] || [ -L "$xdg_dir" ]; }; then
+    printf '%s\n' "$xdg_dir"
+  elif [ -e "$default_dir" ] || [ -L "$default_dir" ]; then
+    printf '%s\n' "$default_dir"
+  else return 1; fi
+}
+
+nvm_existing_skip() {
+  local path
+  path="$(nvm_existing_path)" || return 0
+  if [ -n "${NVM_DIR:-}" ] && [ "$path" = "$NVM_DIR" ] && [ "$NVM_DIR" != "$HOME/.nvm" ]; then
+    printf 'skip: NVM_DIR is set to %s; no changes made\n' "$path"
+  else
+    printf 'skip: existing NVM installation at %s; no changes made\n' "$path"
   fi
-  if [ -n "${XDG_CONFIG_HOME:-}" ] \
-     && { [ -e "$XDG_CONFIG_HOME/nvm" ] || [ -L "$XDG_CONFIG_HOME/nvm" ]; }; then
-    printf 'skip: existing NVM installation at %s; no changes made\n' "$XDG_CONFIG_HOME/nvm"
-    exit 0
-  fi
-  if [ -e "$default_dir" ] || [ -L "$default_dir" ]; then
-    printf 'skip: existing NVM installation at %s; no changes made\n' "$default_dir"
-    exit 0
-  fi
+  exit 0
 }
 
 require_util() {
@@ -172,12 +179,33 @@ require_util() {
 
 require_nvm_prerequisites() {
   local tool
-  for tool in bash curl env mktemp chmod mkdir mv rm; do
+  for tool in bash curl env mktemp chmod mkdir mv rm python3; do
     require_util "$tool"
   done
   if ! command -v shasum >/dev/null 2>&1 && ! command -v sha256sum >/dev/null 2>&1; then
     fail 'missing required utility: shasum or sha256sum'
   fi
+}
+
+atomic_nvm() {
+  PYTHONDONTWRITEBYTECODE=1 python3 - "$1" "${2:-}" "${3:-}" <<'PY' >/dev/null 2>&1
+import ctypes, errno, os, sys, tempfile
+if sys.platform != 'darwin': sys.exit(4)
+libc = ctypes.CDLL(None, use_errno=True)
+fn = libc.renamex_np
+fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+if sys.argv[1] == 'probe':
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = os.path.join(d, 'src'), os.path.join(d, 'dst')
+        os.mkdir(src); os.mkdir(dst); ctypes.set_errno(0)
+        if fn(os.fsencode(src), os.fsencode(dst), 4) == 0 or ctypes.get_errno() != errno.EEXIST: sys.exit(4)
+        dst2 = dst + '2'; ctypes.set_errno(0)
+        if fn(os.fsencode(src), os.fsencode(dst2), 4) != 0 or os.path.exists(src) or not os.path.isdir(dst2): sys.exit(4)
+    sys.exit(0)
+ctypes.set_errno(0)
+if fn(os.fsencode(sys.argv[2]), os.fsencode(sys.argv[3]), 4) == 0: sys.exit(0)
+sys.exit(3 if ctypes.get_errno() == errno.EEXIST else 4)
+PY
 }
 
 compute_sha256() {
@@ -192,12 +220,18 @@ compute_sha256() {
 
 nvm_setup_step() {
   local curl_path bash_path bootstrap log actual installed_version status
+  local dest_dir="$HOME/.nvm" existing stage
 
   nvm_existing_skip
   require_nvm_prerequisites
+  if ! atomic_nvm probe; then
+    fail 'atomic no-replace rename is unavailable'
+  fi
 
-  workdir="$(mktemp -d "${TMPDIR:-/tmp}/gentle-gagzu-tools.XXXXXXXX" 2>/dev/null)" \
+  workdir="$(mktemp -d "$HOME/.gentle-gagzu-tools.XXXXXXXX" 2>/dev/null)" \
     || fail 'failed to create temporary directory'
+  stage="$workdir/nvm"
+  mkdir "$stage" || fail 'failed to create temporary directory'
   bootstrap="$workdir/install.sh"
   log="$workdir/install.log"
 
@@ -215,17 +249,17 @@ nvm_setup_step() {
 
   bash_path="$(command -v bash)"
   if ! env -i HOME="$HOME" PATH="$PATH" TMPDIR="$workdir" LC_ALL=C \
-      PROFILE=/dev/null METHOD=script NVM_DIR="$HOME/.nvm" \
+      PROFILE=/dev/null METHOD=script NVM_DIR="$stage" \
       NVM_INSTALL_VERSION="$NVM_RELEASE" \
       "$bash_path" --noprofile --norc "$bootstrap" >"$log" 2>&1; then
     fail 'NVM bootstrap failed'
   fi
-  if [ ! -f "$HOME/.nvm/nvm.sh" ]; then
+  if [ ! -f "$stage/nvm.sh" ]; then
     fail 'NVM bootstrap failed'
   fi
 
   installed_version="$(
-    env -i HOME="$HOME" PATH="$PATH" TMPDIR="$workdir" LC_ALL=C NVM_DIR="$HOME/.nvm" \
+    env -i HOME="$HOME" PATH="$PATH" TMPDIR="$workdir" LC_ALL=C NVM_DIR="$stage" \
       "$bash_path" --noprofile --norc -c '
         set -u
         . "$NVM_DIR/nvm.sh" || exit 10
@@ -260,7 +294,13 @@ nvm_setup_step() {
     *) fail 'failed to verify installed Node version' ;;
   esac
 
-  printf 'installed: NVM %s at %s\n' "$NVM_RELEASE" "$HOME/.nvm"
+  if existing="$(nvm_existing_path)"; then fail "NVM installation appeared during setup: $existing"; fi
+  atomic_nvm publish "$stage" "$dest_dir"
+  status=$?
+  if [ "$status" -eq 3 ]; then fail "NVM installation appeared during setup: $dest_dir"; fi
+  [ "$status" -eq 0 ] || fail 'failed to publish NVM installation'
+
+  printf 'installed: NVM %s at %s\n' "$NVM_RELEASE" "$dest_dir"
   printf 'installed: Node %s (default)\n' "$installed_version"
 }
 
