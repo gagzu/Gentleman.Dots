@@ -129,6 +129,7 @@
 
         # Adopt the personal setup one reviewed configuration at a time.
         "gentle-gagzu" = mkHomeConfiguration "aarch64-darwin" false [
+          ./nvim-personal.nix
           ({ lib, ... }: {
             # The Fish tree is installed by scripts/setup-gentle-gagzu-fish.sh,
             # not through per-file home.file links. Fail closed before
