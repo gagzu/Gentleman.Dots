@@ -2,6 +2,7 @@
 """Exercise the standalone gentle-gagzu Fish bundle in isolated state."""
 import os
 from pathlib import Path
+import pty
 import re
 import shutil
 import subprocess
@@ -63,7 +64,7 @@ def make_stubs(work, prefix):
         'starship': '#!/bin/sh\nexit 0\n',
         'zoxide': '#!/bin/sh\nexit 0\n',
         'atuin': '#!/bin/sh\nexit 0\n',
-        'clear': '#!/bin/sh\nexit 0\n',
+        'clear': '#!/usr/bin/env python3\nimport os, sys\nwith open(os.environ["STUB_LOG"], "a") as log:\n    log.write("clear\\n")\nif not os.environ.get("TERM"):\n    sys.stderr.write("clear: TERM is unset\\n")\n    sys.exit(1)\nsys.stdout.write("\\x1b[2J\\x1b[HCLEAR_INVOKED\\n")\n',
         'fzf': '#!/bin/sh\n[ "$1" = --fish ] && printf "%s\\n" "fzf --fish" >> "$STUB_LOG"\nexit 0\n',
         'carapace': '#!/bin/sh\nprintf "carapace %s\\n" "$*" >> "$STUB_LOG"\nexit 0\n',
         'curl': '#!/bin/sh\nprintf "curl %s\\n" "$*" >> "$STUB_LOG"\nexit 1\n',
@@ -118,6 +119,27 @@ def prepare_case(work, bundle, name):
 def run_fish(env, args, timeout=15):
     return subprocess.run([FISH, *args], env=env, text=True,
                           capture_output=True, timeout=timeout)
+
+
+def run_fish_pty(env, args):
+    master, slave = pty.openpty()
+    proc = subprocess.Popen([FISH, *args], env=env, stdin=slave,
+                            stdout=slave, stderr=subprocess.PIPE, close_fds=True)
+    os.close(slave)
+    chunks = []
+    try:
+        while True:
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            chunks.append(data)
+    finally:
+        os.close(master)
+    stderr = proc.communicate(timeout=15)[1]
+    return proc.returncode, b''.join(chunks), stderr
 
 
 def test_contents(bundle):
@@ -339,6 +361,39 @@ def test_herdr_guards(work, bundle):
           noninteractive_probe.stdout == 'absent\n', repr(noninteractive_probe.stdout))
 
 
+def test_clear_guard(work, bundle):
+    cases = [
+        ('noninteractive-term', ['-c', 'echo PROBE'], True),
+        ('noninteractive-no-term', ['-c', 'echo PROBE'], False),
+        ('interactive-nontty-term', ['--interactive', '-c', 'echo PROBE'], True),
+        ('interactive-nontty-no-term', ['--interactive', '-c', 'echo PROBE'], False),
+    ]
+    for name, args, has_term in cases:
+        case, home, config, prefix, tmp, log, env = prepare_case(work, bundle, name)
+        env['HERDR_ENV'] = 'fixture'
+        if not has_term:
+            env.pop('TERM', None)
+        result = run_fish(env, args)
+        log_lines = log.read_text().splitlines()
+        stdout = result.stdout if args[0] == '-c' else strip_ansi(result.stdout)
+        passed = ((result.returncode, stdout, result.stderr) == (0, 'PROBE\n', '')
+                  and 'clear' not in log_lines and 'CLEAR_INVOKED' not in result.stdout
+                  and '\x1b[2J' not in result.stdout)
+        check(f'{name} skips clear when stdout is not an interactive tty', passed,
+              repr((result.returncode, stdout, result.stderr, result.stdout, log_lines)))
+
+
+def test_clear_tty(work, bundle):
+    case, home, config, prefix, tmp, log, env = prepare_case(work, bundle, 'clear-tty')
+    env['HERDR_ENV'] = 'fixture'
+    code, stdout, stderr = run_fish_pty(env, ['--interactive', '-c', 'echo PROBE'])
+    log_lines = log.read_text().splitlines()
+    check('interactive tty keeps clear startup behavior',
+          code == 0 and stderr == b'' and b'CLEAR_INVOKED' in stdout
+          and b'PROBE' in stdout and 'clear' in log_lines,
+          repr((code, stdout, stderr, log_lines)))
+
+
 def test_nvm_and_paths(work, bundle):
     case, home, config, prefix, tmp, log, env = prepare_case(work, bundle, 'nvm')
     (home / '.nvm').mkdir()
@@ -407,6 +462,8 @@ with tempfile.TemporaryDirectory(prefix='gagzu-bundle-') as scratch:
     test_themes(bundle, scratch)
     test_fresh_startup(scratch_path, bundle)
     test_herdr_guards(scratch_path, bundle)
+    test_clear_guard(scratch_path, bundle)
+    test_clear_tty(scratch_path, bundle)
     test_nvm_and_paths(scratch_path, bundle)
 
 print(f'{len(failures)} failures')
