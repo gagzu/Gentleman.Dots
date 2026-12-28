@@ -657,13 +657,32 @@ def prepare_btd_case(work, bundle, name):
 
 
 def test_btd(work, bundle):
-    refs = ('main\t\n'
-            'feature-gone\t[gone]\n'
-            'feature-ahead\t[ahead 2]\n'
-            'gone-looking\t[ahead 1]\n'
-            'other-gone\t[gone]\n')
-    expected = ['feature-gone', 'other-gone']
-    excluded = ['main', 'feature-ahead', 'gone-looking']
+    refs = ('refs/heads/main\t\n'
+            'refs/heads/feature-gone\t[gone]\n'
+            'refs/heads/feature-ahead\t[ahead 2]\n'
+            'refs/heads/gone-looking\t[ahead 1]\n'
+            'refs/heads/heads/topic\t[gone]\n'
+            'refs/tags/not-local\t[gone]\n'
+            'refs/heads/\t[gone]\n'
+            'refs/heads/other-gone\t[gone]\n')
+    expected = ['feature-gone', 'heads/topic', 'other-gone']
+    excluded = ['main', 'feature-ahead', 'gone-looking', 'not-local']
+
+    for label, command in (
+        ('flag', 'btd --help'),
+        ('branch', 'btd feature-gone'),
+        ('empty', "btd ''"),
+    ):
+        case, home, config, prefix, tmp, log, env = prepare_btd_case(
+            work, bundle, 'btd-arg-' + label)
+        make_fake_git(prefix, refs)
+        result = run_fish(env, ['--interactive', '-c', command])
+        check(f'btd rejects unexpected argument {label} before TTY or Git',
+              (result.returncode, strip_ansi(result.stdout), result.stderr)
+              == (2, '', 'btd: unexpected arguments\nusage: btd\n')
+              and git_calls(log) == [],
+              repr((result.returncode, result.stdout, result.stderr,
+                    git_calls(log))))
 
     for label, stdin_tty, stdout_tty in (
         ('both', False, False),
@@ -736,7 +755,7 @@ def test_btd(work, bundle):
           and not any(name in stdout for name in excluded)
           and len(calls) == 1
           and calls[0].startswith('GIT <for-each-ref>')
-          and '<--format=%(refname:short)%09%(upstream:track)>' in calls[0]
+          and '<--format=%(refname)%09%(upstream:track)>' in calls[0]
           and calls[0].endswith('LC_ALL=C'),
           repr((code, lines, err.decode(errors='replace'), calls)))
 
@@ -745,7 +764,7 @@ def test_btd(work, bundle):
     code, out, err = run_fish_pty_session(
         env, ['--interactive', '-c', 'btd'], 'y\r')
     calls = git_calls(log)
-    expected_branch = 'GIT <branch> <-d> <--> <feature-gone> <other-gone>'
+    expected_branch = 'GIT <branch> <-d> <--> <feature-gone> <heads/topic> <other-gone>'
     check('btd deletes confirmed candidates with safe branch -d only',
           code == 0 and len(calls) == 2
           and calls[0].startswith('GIT <for-each-ref>')

@@ -1,4 +1,8 @@
 function btd --description 'Delete local Git branches whose configured upstream is gone'
+    if test (count $argv) -ne 0
+        printf '%s\n' 'btd: unexpected arguments' 'usage: btd' >&2
+        return 2
+    end
     if not isatty stdin; or not isatty stdout
         printf '%s\n' 'btd: requires interactive terminal stdin and stdout.' >&2
         return 1
@@ -8,7 +12,7 @@ function btd --description 'Delete local Git branches whose configured upstream 
         return 1
     end
 
-    set -l refs (env LC_ALL=C git for-each-ref --format='%(refname:short)%09%(upstream:track)' refs/heads)
+    set -l refs (env LC_ALL=C git for-each-ref --format='%(refname)%09%(upstream:track)' refs/heads)
     set -l refs_status $status
     if test $refs_status -ne 0
         printf '%s\n' 'btd: unable to list local branches.' >&2
@@ -18,8 +22,8 @@ function btd --description 'Delete local Git branches whose configured upstream 
     set -l branches
     for line in $refs
         set -l parts (string split -m 1 \t -- $line)
-        if test (count $parts) -eq 2; and test "$parts[2]" = '[gone]'
-            set -a branches $parts[1]
+        if test (count $parts) -eq 2; and test "$parts[2]" = '[gone]'; and string match -qr '^refs/heads/.+$' -- "$parts[1]"
+            set -a branches (string replace -r '^refs/heads/' '' -- "$parts[1]")
         end
     end
 
