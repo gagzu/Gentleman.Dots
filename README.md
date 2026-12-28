@@ -465,11 +465,32 @@ home-manager switch --flake .#gentleman
 
 **Opt in to the personal Apple Silicon setup, including the Neovim bootstrap:**
 
+For guided setup when `~/.config/nvim` may already exist, run the checkout script (it resolves the checkout and passes an absolute flake reference even when called from another directory):
+
+```bash
+./scripts/setup-gentle-gagzu.sh
+```
+
+- If `~/.config/nvim` is missing, the script runs `home-manager switch --flake .#gentle-gagzu` without prompting.
+- If the path exists—including a symlink, even a dangling one—the script requires an interactive terminal and offers:
+  1. **Back up and install:** creates a new private (`0700`) `~/.config/nvim-backup.<suffix>` directory under `~/.config`, prints the destination, moves the existing entry itself into it as `nvim`, and only then runs `home-manager switch --flake .#gentle-gagzu`. It never replaces or nests an existing backup and never deletes the old entry.
+  2. **Preserve and continue:** leaves `~/.config/nvim` untouched and runs Home Manager, whose Neovim bootstrap skips the existing path.
+  3. **Cancel (default):** makes no changes. A blank line or EOF also cancels; any other input is rejected without changes.
+- With an existing path and no interactive terminal, the script stops with guidance instead of proceeding. It also stops before any move if `home-manager` is not on `PATH`. If activation fails, the script prints the backup path and exits with the command's status; it does not restore or overwrite anything automatically.
+
+The direct command remains unchanged and never prompts for a backup:
+
 ```bash
 home-manager switch --flake .#gentle-gagzu
 ```
 
 On activation, `gentle-gagzu` copies the tracked `nvim/` tree into `~/.config/nvim` only if that path is missing. The copy is writable, including `lazy-lock.json` and `lazyvim.json`. Any existing path—even an empty directory, regular file, or dangling symlink—is preserved and reported as skipped. Later activations do not update an existing copy or automatically reprovision it with repository changes. A dry run only reports what would happen.
+
+**Manual recovery after a failed guided activation:** keep the exact backup path printed by the script; it is `<backup>/nvim`.
+
+1. Inspect the failure and confirm whether activation created a new `~/.config/nvim` entry.
+2. If it did, move that new entry to a separate fresh path first. Do not reuse an existing path or overwrite anything.
+3. Restore the backup only when `~/.config/nvim` is absent, including a dangling symlink. Do not automatically overwrite it.
 
 **Alternative: Specific system configurations:**
 
