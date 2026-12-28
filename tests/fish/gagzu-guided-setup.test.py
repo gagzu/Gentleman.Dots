@@ -140,6 +140,7 @@ def run_script(case, home, args=(), stubs=None, env_extra=None):
     env['HOME'] = str(home)
     env['TMPDIR'] = str(case / 'tmp')
     env['XDG_CACHE_HOME'] = str(case.parent / 'script-cache')
+    env['REAL_PYTHON'] = sys.executable
     if stubs is not None:
         env['PATH'] = str(stubs) + os.pathsep + env.get('PATH', '')
     if env_extra:
@@ -165,6 +166,10 @@ def install_stub(case, name, body):
     path.write_text(body)
     path.chmod(0o755)
     return stubs
+
+
+def python_stub(case, hook):
+    return install_stub(case, 'python3', '#!/bin/sh\n' + hook + '\nexec "$REAL_PYTHON" "$@"\n')
 
 
 def make_sentinel_tree(dest):
@@ -309,19 +314,16 @@ def test_backup_failure(scratch):
     dest = home / '.config/fish'
     make_sentinel_tree(dest)
     before = snapshot(dest)
-    stubs = install_stub(case, 'cp', '''#!/bin/sh
-for arg in "$@"; do
+    stubs = python_stub(case, '''for arg in "$@"; do
   case "$arg" in
-    */gentleman-backups/*) printf 'cp failed\\n' >&2; exit 1;;
+    */gentleman-backups/*) exit 1;;
   esac
-done
-exec /bin/cp "$@"
-''')
+done''')
     rc, out, err = run_script(case, home, ['--backup-and-install'], stubs=stubs)
-    check('mid-copy backup failure fails with exact unchanged error',
+    check('backup move failure fails with exact unchanged error',
           (rc, out, err) == (1, '', f'error: backup failed; destination unchanged: {dest}\n'),
           repr((rc, out, err)))
-    check('mid-copy backup failure removes partial backup and installs nothing',
+    check('backup move failure removes partial backup and installs nothing',
           snapshot(dest) == before and backup_dirs(home) == []
           and workdirs_in(home / '.config') == [],
           repr((snapshot(dest), backup_dirs(home))))
@@ -332,14 +334,11 @@ def test_commit_failure_rollback(scratch):
     dest = home / '.config/fish'
     make_sentinel_tree(dest)
     before = snapshot(dest)
-    stubs = install_stub(case, 'mv', '''#!/bin/sh
-for arg in "$@"; do
+    stubs = python_stub(case, '''for arg in "$@"; do
   case "$arg" in
-    */.gentle-gagzu-fish.*/new) printf 'commit failed\\n' >&2; exit 1;;
+    */.gentle-gagzu-fish.*/new) exit 1;;
   esac
-done
-exec /bin/mv "$@"
-''')
+done''')
     rc, out, err = run_script(case, home, ['--backup-and-install'], stubs=stubs)
     backups = backup_dirs(home)
     backup_fish = backups[0] / 'fish' if len(backups) == 1 else None
@@ -359,19 +358,14 @@ exec /bin/mv "$@"
     dest = home / '.config/fish'
     make_sentinel_tree(dest)
     before = snapshot(dest)
-    stubs = install_stub(case, 'mv', '''#!/bin/sh
-for arg in "$@"; do
+    stubs = python_stub(case, '''for arg in "$@"; do
   case "$arg" in
     */.gentle-gagzu-fish.*/new)
       mkdir -p "$HOME/.config/fish"
       printf 'intruder\\n' > "$HOME/.config/fish/intruder.txt"
-      printf 'commit failed\\n' >&2
-      exit 1
       ;;
   esac
-done
-exec /bin/mv "$@"
-''')
+done''')
     rc, out, err = run_script(case, home, ['--backup-and-install'], stubs=stubs)
     backups = backup_dirs(home)
     backup_fish = backups[0] / 'fish' if len(backups) == 1 else None
@@ -386,6 +380,96 @@ exec /bin/mv "$@"
           and snapshot(backup_fish) == before
           and workdirs_in(home / '.config') == [],
           repr((sorted(dest.iterdir()), snapshot(backup_fish) if backup_fish else None)))
+
+
+def test_destination_appears_during_build(scratch):
+    case, home = new_case(scratch)
+    dest = home / '.config/fish'
+    stubs = install_stub(case, 'nix-build', f'''#!/bin/sh
+mkdir -p "$HOME/.config/fish"
+printf 'appeared\\n' > "$HOME/.config/fish/config.fish"
+exec "{NIX_BUILD}" "$@"
+''')
+    rc, out, err = run_script(case, home, stubs=stubs)
+    expected = (f'skip: {dest} already exists; no changes made '
+                f'(use --backup-and-install to back it up and replace it)\n')
+    check('destination appearing during build defaults to exact skip unchanged',
+          (rc, out, err) == (0, expected, '')
+          and (dest / 'config.fish').read_text() == 'appeared\n'
+          and backup_dirs(home) == [] and workdirs_in(home / '.config') == [],
+          repr((rc, out, err, backup_dirs(home))))
+
+
+def test_late_write_durable_backup(scratch):
+    case, home = new_case(scratch)
+    dest = home / '.config/fish'
+    make_sentinel_tree(dest)
+    late = '''for arg in "$@"; do
+  case "$arg" in */gentleman-backups/*) printf 'late write\\n' > "$HOME/.config/fish/late.txt";; esac
+done'''
+    stubs = install_stub(case, 'cp', '#!/bin/sh\n/bin/cp "$@"\nrc=$?\n' + late + '\nexit $rc\n')
+    python_stub(case, late)
+    rc, out, err = run_script(case, home, ['--backup-and-install'], stubs=stubs)
+    backups = backup_dirs(home)
+    backup_fish = backups[0] / 'fish' if len(backups) == 1 else None
+    expected = f'backup: {backup_fish}\ninstalled: {dest}\n' if backup_fish else None
+    check('late write before displacement is preserved in actual backup',
+          (rc, out, err) == (0, expected, '') and backup_fish is not None
+          and (backup_fish / 'late.txt').is_file()
+          and (backup_fish / 'late.txt').read_text() == 'late write\n'
+          and (backup_fish / 'config.fish').read_text().startswith('set -gx SENTINEL')
+          and (backup_fish / 'conf.d/user-link').is_symlink()
+          and workdirs_in(home / '.config') == [],
+          repr((rc, out, err, snapshot(backup_fish) if backup_fish else None)))
+
+
+def test_publish_and_restore_races(scratch):
+    for kind in ('empty', 'nonempty'):
+        comp = 'mkdir -p "$HOME/.config/fish"'
+        if kind == 'nonempty': comp += '\nprintf "competitor\\n" > "$HOME/.config/fish/competitor.txt"'
+        for mode in ('fresh', 'replace', 'restore'):
+            case, home = new_case(scratch)
+            dest = home / '.config/fish'
+            if mode != 'fresh': make_sentinel_tree(dest)
+            before = snapshot(dest) if mode != 'fresh' else None
+            new = 'exit 1' if mode == 'restore' else comp
+            tail_py = f'\n    */.gentle-gagzu-fish.*/restore) {comp};;' if mode == 'restore' else ''
+            tail_mv = f'\n    */.gentle-gagzu-fish.*/old) {comp};;' if mode == 'restore' else ''
+            py = f'for arg in "$@"; do\n  case "$arg" in\n    */.gentle-gagzu-fish.*/new) {new};;{tail_py}\n  esac\ndone\n'
+            mv = ('#!/bin/sh\nfor arg in "$@"; do\n  case "$arg" in\n'
+                  f'    */.gentle-gagzu-fish.*/new) {new};;{tail_mv}\n  esac\ndone\nexec /bin/mv "$@"\n')
+            stubs = python_stub(case, py)
+            install_stub(case, 'mv', mv)
+            args = () if mode == 'fresh' else ('--backup-and-install',)
+            rc, out, err = run_script(case, home, args, stubs=stubs)
+            backups = backup_dirs(home)
+            backup_fish = backups[0] / 'fish' if len(backups) == 1 else None
+            comp_ok = (dest.is_dir() and list(dest.iterdir()) == []) if kind == 'empty' else (
+                [p.name for p in dest.iterdir()] == ['competitor.txt']
+                and (dest / 'competitor.txt').read_text() == 'competitor\n')
+            if mode == 'fresh':
+                contract = ((rc, out, err) == (1, '', f'error: install failed; destination not clobbered: {dest}\n')
+                            and backups == [])
+            else:
+                contract = (backup_fish is not None
+                            and (rc, out, err) == (1, '', f'error: install failed; destination not clobbered: {dest}\nbackup: {backup_fish}\n')
+                            and snapshot(backup_fish) == before)
+            check(f'{mode} race with {kind} competitor directory',
+                  contract and comp_ok
+                  and [p.name for p in (home / '.config').iterdir()] == ['fish']
+                  and workdirs_in(home / '.config') == [],
+                  repr((rc, out, err, comp_ok, backups)))
+
+
+def test_atomic_primitive_required(scratch):
+    case, home = new_case(scratch)
+    make_sentinel_tree(home / '.config/fish')
+    before = snapshot(home)
+    stubs = python_stub(case, 'exit 2')
+    rc, out, err = run_script(case, home, ['--backup-and-install'], stubs=stubs)
+    check('unsupported atomic rename fails closed before mutation',
+          (rc, out, err) == (1, '', 'error: atomic no-replace rename is unavailable\n')
+          and snapshot(home) == before, repr((rc, out, err, snapshot(home) == before)))
 
 
 def test_rejected_inputs(scratch):
@@ -700,6 +784,10 @@ with tempfile.TemporaryDirectory(prefix='gagzu-guided-') as raw_scratch:
     test_backup_and_install(scratch, expected_bundle)
     test_backup_failure(scratch)
     test_commit_failure_rollback(scratch)
+    test_destination_appears_during_build(scratch)
+    test_late_write_durable_backup(scratch)
+    test_publish_and_restore_races(scratch)
+    test_atomic_primitive_required(scratch)
     test_rejected_inputs(scratch)
     test_home_manager_migration_guard(scratch, expected_bundle)
     test_non_personal_profiles_unchanged(scratch)

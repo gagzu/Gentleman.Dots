@@ -72,6 +72,37 @@ refuse_symlink_component() {
   fi
 }
 
+atomic_move() {
+  python3 - "$@" <<'PY' >/dev/null 2>&1
+import ctypes, errno, os, sys, tempfile
+libc = ctypes.CDLL(None, use_errno=True)
+def rename(src, dst):
+    ctypes.set_errno(0)
+    if sys.platform == 'darwin':
+        fn = libc.renamex_np
+        fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+        rc = fn(src, dst, 4)
+    else:
+        return -1, errno.ENOSYS
+    return (0, 0) if rc == 0 else (-1, ctypes.get_errno() or errno.EIO)
+if sys.argv[1] == 'probe':
+    with tempfile.TemporaryDirectory() as d:
+        for i, kind in enumerate(('absent', 'empty', 'nonempty')):
+            src, dst = os.path.join(d, 's%d' % i), os.path.join(d, 't%d' % i)
+            os.mkdir(src)
+            if kind != 'absent':
+                os.mkdir(dst)
+                if kind == 'nonempty': open(os.path.join(dst, 'x'), 'w').close()
+            rc, err = rename(os.fsencode(src), os.fsencode(dst))
+            ok = (rc == 0 and not os.path.exists(src) and os.path.isdir(dst)) if kind == 'absent' \
+                else (rc != 0 and err == errno.EEXIST and os.path.isdir(src))
+            if not ok: sys.exit(1)
+    sys.exit(0)
+rc, err = rename(os.fsencode(sys.argv[2]), os.fsencode(sys.argv[3]))
+sys.exit(0 if rc == 0 else err)
+PY
+}
+
 refuse_symlink_component "$config_dir"
 
 if [ -L "$dest" ]; then
@@ -116,6 +147,20 @@ if [ -z "$bundle_path" ] || [ ! -d "$bundle_path" ]; then
   exit 1
 fi
 
+refuse_symlink_component "$config_dir"
+if [ -L "$dest" ]; then printf 'error: refusing symlink destination: %s\n' "$dest" >&2; exit 1; fi
+if [ -e "$dest" ] && [ ! -d "$dest" ]; then printf 'error: refusing non-directory destination: %s\n' "$dest" >&2; exit 1; fi
+need_backup=0
+if [ -d "$dest" ]; then
+  if [ "$backup_install" -eq 0 ]; then
+    printf 'skip: %s already exists; no changes made (use --backup-and-install to back it up and replace it)\n' "$dest"
+    exit 0
+  fi
+  need_backup=1
+  for path in "$home/.local" "$home/.local/state" "$backup_root"; do refuse_symlink_component "$path"; done
+fi
+if ! atomic_move probe; then printf 'error: atomic no-replace rename is unavailable\n' >&2; exit 1; fi
+
 if [ ! -d "$config_dir" ]; then
   if ! mkdir -p "$config_dir" >/dev/null 2>&1; then
     printf 'error: install failed; destination unchanged: %s\n' "$dest" >&2
@@ -157,7 +202,7 @@ if ! chmod -R u+rwX "$workdir/new" >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ -d "$dest" ]; then
+if [ "$need_backup" -eq 1 ]; then
   if ! (umask 077; mkdir -p "$backup_root") >/dev/null 2>&1; then
     printf 'error: backup failed; destination unchanged: %s\n' "$dest" >&2
     exit 1
@@ -172,19 +217,13 @@ if [ -d "$dest" ]; then
     printf 'error: backup failed; destination unchanged: %s\n' "$dest" >&2
     exit 1
   fi
-  if ! cp -a "$dest" "$backup_dir/fish" >/dev/null 2>&1; then
+  if ! atomic_move move-excl "$dest" "$backup_dir/fish"; then
     cleanup_backup_dir
     printf 'error: backup failed; destination unchanged: %s\n' "$dest" >&2
     exit 1
   fi
 
-  if ! mv "$dest" "$workdir/old" >/dev/null 2>&1; then
-    cleanup_backup_dir
-    printf 'error: install failed; destination unchanged: %s\n' "$dest" >&2
-    exit 1
-  fi
-
-  if mv "$workdir/new" "$dest" >/dev/null 2>&1; then
+  if atomic_move move-excl "$workdir/new" "$dest"; then
     printf 'backup: %s\ninstalled: %s\n' "$backup_dir/fish" "$dest"
     exit 0
   fi
@@ -195,8 +234,15 @@ if [ -d "$dest" ]; then
     exit 1
   fi
 
-  if mv "$workdir/old" "$dest" >/dev/null 2>&1; then
+  if cp -a "$backup_dir/fish" "$workdir/restore" >/dev/null 2>&1 \
+     && atomic_move move-excl "$workdir/restore" "$dest"; then
     printf 'error: install failed; original restored: %s\nbackup: %s\n' \
+      "$dest" "$backup_dir/fish" >&2
+    exit 1
+  fi
+
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    printf 'error: install failed; destination not clobbered: %s\nbackup: %s\n' \
       "$dest" "$backup_dir/fish" >&2
     exit 1
   fi
@@ -205,7 +251,7 @@ if [ -d "$dest" ]; then
   exit 1
 fi
 
-if mv "$workdir/new" "$dest" >/dev/null 2>&1; then
+if atomic_move move-excl "$workdir/new" "$dest"; then
   printf 'installed: %s\n' "$dest"
   exit 0
 fi
